@@ -26,7 +26,7 @@ The source code will then be published within 3 months.
 
 ## What will be published
 
-- The complete source code of the runtime, the script modules and the bundled native extensions (OCR, PDF).
+- The complete source code of the runtime, the script modules and the bundled native extensions (PDF tools).
 - Build instructions for Windows x64 and Linux x64.
 
 Some components compiled into the runtime are commercial third-party libraries (see

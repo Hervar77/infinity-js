@@ -10,8 +10,6 @@ included in the `licenses` folder of the release.
 | [OpenSSL](https://www.openssl.org/) | TLS, cryptography | OpenSSL License and SSLeay License (1.1.x) | `libcrypto`, `libssl`, `openssl.exe` |
 | [PDFium](https://pdfium.googlesource.com/pdfium/) | PDF rendering and text extraction | BSD 3-Clause License (parts Apache License 2.0) | `pdfium.dll` / built in |
 | [FreeImage](https://freeimage.sourceforge.io/) | Image formats | FreeImage Public License 1.0 (chosen from FIPL / GPL dual license) | `freeimage.dll` / `libfreeimage.so.3` |
-| [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) | Text recognition (OCR extension) | Apache License 2.0 | OCR extension |
-| [Leptonica](http://www.leptonica.org/) | Image processing for Tesseract | BSD 2-Clause License | OCR extension |
 | [Indy (Internet Direct)](https://www.indyproject.org/) | Networking, OpenSSL binding | Indy Modified BSD License | built in |
 | [Devart UniDAC](https://www.devart.com/unidac/) | Database access | Commercial license, royalty-free redistribution of compiled applications | built in |
 | Embarcadero Delphi RTL | Runtime library | Embarcadero license, redistributable as part of compiled applications | built in |

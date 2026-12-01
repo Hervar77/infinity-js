@@ -26,7 +26,7 @@ manager.
 - **Threads, not callbacks** – start worker threads from JavaScript, pass events between them and share data
   through `infinity.memory` and the in-memory `infinity.noSql` store. Write straightforward synchronous code.
 - **Batteries included** – servers and clients for HTTP/1.1, HTTP/2, SMTP, POP3, IMAP4 and SCGI, database access,
-  PDF, OCR, image processing, full-text search and a vector database are part of the runtime.
+  PDF, image processing, full-text search and a vector database are part of the runtime.
 - **Persistent process** – your application stays in memory, keeps caches warm and runs scheduled tasks. Scripts and
   bytecode are cached for fast startup.
 - **One folder deployment** – copy the runtime and your scripts, start one executable. Runs as a console program, a
@@ -96,7 +96,7 @@ modules and extensions of your build.
 | Web | `http` (server and client, static files, REST and JSON-RPC handlers, sessions), `http2`, `scgi`, `session`, `template`, `html` (parser) |
 | Mail | `smtp` (server and client), `pop3` (server and client), `imap4` (client), `mail` (MIME messages), `mimeType` |
 | Data | `database` (SQLite, MySQL/MariaDB, PostgreSQL, SQL Server, Oracle, InterBase/Firebird, ODBC and more), `noSql` (in-memory store with queries), `fts` (full-text search), `vectordb` (vector search), `list`, `iniFile`, `xml` |
-| Documents | `pdf` (render, text, merge), `image` (convert, resize, rotate), OCR extension |
+| Documents | `pdf` (render, text, merge), `image` (convert, resize, rotate) |
 | Concurrency | `thread`, `memory` (shared between threads), `event`, `lock`, `scheduler` (cron-like tasks), `process` |
 | System | `fileSystem`, `stream`, `zip`, `zlib`, `encoding`, `crypto` (SHA, AES-256, RSA, bcrypt, random), `regEx`, `service` |
 

@@ -1,8 +1,213 @@
-# INFINITY.JS V3
-INFINITY.JS V3 is a persistent javascript server runtime that supports multi-threading and native extensions.
+# INFINITY.JS
 
-This project does not contain the proprietary source code of the engine but you can download the binary releases and use them in your own projects.
+**A persistent JavaScript server runtime with real multi-threading, shared memory and a large set of built-in native modules.**
 
-**Documentation Link:** https://infinity-js.de/
+[![Latest release](https://img.shields.io/github/v/release/Hervar77/infinity-js?label=release)](https://github.com/Hervar77/infinity-js/releases/latest)
+[![License: MIT](https://img.shields.io/badge/binaries-MIT-blue)](LICENSE)
+![Platforms](https://img.shields.io/badge/platforms-Windows%20x64%20%7C%20Linux%20x64-lightgrey)
 
-**Latest Release:** https://github.com/Hervar77/infinity-js/releases/latest
+INFINITY.JS runs your JavaScript (or TypeScript compiled to ES5) as a long-running server process. Unlike
+event-loop runtimes, it gives you real operating-system threads, memory shared between them, and native modules for
+HTTP, mail, databases, PDF, images, full-text and vector search – all in a single executable without a package
+manager.
+
+📖 **Documentation:** [infinity-js.de](https://infinity-js.de/) ·
+⬇️ **Download:** [latest release](https://github.com/Hervar77/infinity-js/releases/latest) ·
+💬 **Questions:** [Discussions](https://github.com/Hervar77/infinity-js/discussions)
+
+> This repository contains the **binary releases**, examples and type definitions. The engine source code is not
+> public at this time. The binaries are free to use – privately and commercially – under the MIT license. See
+> [SOURCE-PROMISE.md](SOURCE-PROMISE.md) for our binding commitment to publish the source code.
+
+---
+
+## Why INFINITY.JS
+
+- **Threads, not callbacks** – start worker threads from JavaScript, pass events between them and share data
+  through `infinity.memory` and the in-memory `infinity.noSql` store. Write straightforward synchronous code.
+- **Batteries included** – servers and clients for HTTP/1.1, HTTP/2, SMTP, POP3, IMAP4 and SCGI, database access,
+  PDF, OCR, image processing, full-text search and a vector database are part of the runtime.
+- **Persistent process** – your application stays in memory, keeps caches warm and runs scheduled tasks. Scripts and
+  bytecode are cached for fast startup.
+- **One folder deployment** – copy the runtime and your scripts, start one executable. Runs as a console program, a
+  Windows service or a systemd unit.
+- **TypeScript ready** – complete type definitions (`infinity.d.ts`) for code completion and type checking.
+- **Debuggable** – built-in remote debugger with a Visual Studio Code extension.
+- **Extensible** – write native extensions in C or Delphi.
+
+## In production
+
+INFINITY.JS powers [speedDesk](https://github.com/Hervar77/speeddesk), a document and email management system with
+OCR, full-text search, an AI assistant, IMAP import and a REST/JSON-RPC API – running on a single INFINITY.JS
+process.
+
+## Quick start
+
+1. Download `infinity.zip` from the [latest release](https://github.com/Hervar77/infinity-js/releases/latest) and
+   unpack it.
+2. Create `hello/main.js` next to the runtime folder:
+
+   ```js
+   infinity.loadModule('infinity.http');
+
+   // HTTP server on port 8080 – see the documentation for all constructor options
+   var http = new infinity.http.server(false, false, false, false, true, 8080, 1024, 64, 1024 * 1024, 5.0);
+   http.registerHandler(infinity.http.server.handler.custom, '/', '/hello.js');
+   http.start();
+
+   try {
+     while (!infinity.terminated) {
+       infinity.event.processQueue();
+       infinity.sleep(25);
+     }
+   } finally {
+     http.stop();
+   }
+   ```
+
+3. Create `hello/hello.js`, which runs for every request:
+
+   ```js
+   infinity.http.response.contentType = 'text/plain; charset="utf-8"';
+   infinity.http.response.encoding = infinity.encoding.utf8;
+   infinity.http.response.contentText = 'Hello from INFINITY.JS!';
+   ```
+
+4. Start it and open <http://localhost:8080>:
+
+   ```bash
+   # Windows
+   win-x64\infinity.exe -console ../hello/main.js
+
+   # Linux
+   chmod +x linux-x64/infinity
+   linux-x64/infinity -console ../hello/main.js
+   ```
+
+More complete programs are in the [`examples`](bin/examples) folder of the release.
+
+## Built-in modules
+
+Modules are loaded on demand with `infinity.loadModule('infinity.<name>')`. Run `infinity -listModules` to see all
+modules and extensions of your build.
+
+| Area | Modules |
+|---|---|
+| Web | `http` (server and client, static files, REST and JSON-RPC handlers, sessions), `http2`, `scgi`, `session`, `template`, `html` (parser) |
+| Mail | `smtp` (server and client), `pop3` (server and client), `imap4` (client), `mail` (MIME messages), `mimeType` |
+| Data | `database` (SQLite, MySQL/MariaDB, PostgreSQL, SQL Server, Oracle, InterBase/Firebird, ODBC and more), `noSql` (in-memory store with queries), `fts` (full-text search), `vectordb` (vector search), `list`, `iniFile`, `xml` |
+| Documents | `pdf` (render, text, merge), `image` (convert, resize, rotate), OCR extension |
+| Concurrency | `thread`, `memory` (shared between threads), `event`, `lock`, `scheduler` (cron-like tasks), `process` |
+| System | `fileSystem`, `stream`, `zip`, `zlib`, `encoding`, `crypto` (SHA, AES-256, RSA, bcrypt, random), `regEx`, `service` |
+
+Scripts are ECMAScript 5. Write modern code in TypeScript and compile it with `"target": "es5"`.
+
+## TypeScript
+
+Reference the type definitions from the release in your `tsconfig.json`:
+
+```json
+{
+  "compilerOptions": {
+    "target": "es5",
+    "lib": ["es5"],
+    "module": "none",
+    "outDir": "js/",
+    "sourceMap": true
+  },
+  "include": ["../resources/infinity.d.ts", "ts/**/*"]
+}
+```
+
+Split larger programs into files and include them at runtime with `infinity.include('services/users.js')` (paths
+relative to the main script).
+
+## Command line
+
+```
+infinity [options] [scriptfile]
+```
+
+| Option | Description |
+|---|---|
+| `-console` | Run as console application with standard output |
+| `-interactive` | Interactive mode with standard output |
+| `-listModules` | List all available runtime modules and extensions |
+| `-debug` | Start with the remote debug server |
+| `-port <n>` | Debugger TCP port (default 9090) |
+| `-paused` | Start the debugger paused |
+| `-disableScriptCache` | Reload modified script files from disk |
+| `-disableOpcodeCache` | Disable bytecode caching |
+| `-disableLogFile` | No log file output |
+| `-disableHeader` | No startup header |
+| `-reportMemoryLeaks` | Report memory leaks on exit |
+| `-help`, `-h`, `-?` | Show help |
+
+## Configuration
+
+On first start, copy `infinity.default.ini` to `infinity.ini` next to the executable. It controls the log file
+(rotation, retention, level), additional MIME types and optional crash reporting (off by default). Your application
+can read its own settings with `infinity.iniFile`.
+
+## Running as a service
+
+**Linux (systemd)** – example unit `/etc/systemd/system/myapp.service`:
+
+```ini
+[Unit]
+Description=My INFINITY.JS application
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/myapp/linux-x64
+ExecStart=/opt/myapp/linux-x64/infinity ../app/js/main.js
+Restart=always
+RestartSec=5
+User=myapp
+LimitNOFILE=49152
+
+[Install]
+WantedBy=multi-user.target
+```
+
+**Windows** – use `infinity.service.exe` with `infinity.service.ini` and install it as a Windows service
+(`infinity.service.exe /install`, remove with `/uninstall`, run as administrator).
+
+Check `infinity.terminated` in your main loop so the service stops cleanly.
+
+## Debugging with Visual Studio Code
+
+Install the extension from `tools/vscode/infinity-*.vsix` (*Extensions → … → Install from VSIX*), start your program
+with `-debug` and attach from VS Code. Breakpoints, stepping, call stack and variables are supported. Details:
+[infinity-js.de](https://infinity-js.de/).
+
+## Native extensions
+
+Extensions are shared libraries placed in the `extensions` folder. Templates for C and Delphi are in
+[`extensions`](extensions), including the `libmujs` headers.
+
+## Platforms
+
+| Platform | Status |
+|---|---|
+| Windows x64 | Supported (requires the [Visual C++ Redistributable](redist), included) |
+| Linux x64 | Supported (glibc based distributions, e.g. Debian, Ubuntu) |
+
+## License
+
+- The INFINITY.JS **binaries**, examples and type definitions are licensed under the [MIT License](LICENSE). You may
+  use, copy and redistribute them free of charge, including in commercial products and hosted services.
+- INFINITY.JS ships with third-party components under their own licenses, see
+  [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+- The engine source code is not published yet. [SOURCE-PROMISE.md](SOURCE-PROMISE.md) describes when it will be
+  released under the MIT License.
+
+## Security
+
+Please report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
+
+## Credits
+
+Created and maintained by **Tobias Frie**. Many thanks to **Robert Rosendahl** for his ideas and support in the
+conceptual design.

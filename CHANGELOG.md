@@ -7,6 +7,10 @@ number of changes in that release and is never reset.
 
 ## [Unreleased]
 
+## [3.15.305] – 2026-12-02
+- JavaScript engine: `unescape()` with surrogate pairs (`%uD83D%uDE00`) returns a string that is equal (`===`) to the same emoji written in the source or as `😀`
+- Strings with characters outside the Basic Multilingual Plane (e.g. emojis) that the engine stores as 4-byte UTF-8 are converted correctly when they are passed to native functions
+
 ## [3.14.303] – 2026-12-02
 - JavaScript engine: `Array.prototype.sort` is stable (elements that compare equal keep their order, e.g. results with the same relevance) and puts `undefined` values and holes at the end; before, equal elements could be reordered
 

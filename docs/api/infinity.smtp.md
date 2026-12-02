@@ -666,7 +666,7 @@ Values:
 
 
 - sasl: `2`
-  >Authenticate using SASL (Simple Authentication and Security Layer).
+  >Authenticate using SASL (Simple Authentication and Security Layer). The mechanisms CRAM-SHA1, CRAM-MD5, PLAIN and LOGIN are offered in this order; the first one the server supports is used (since 3.12; before, SASL login always failed).
 
 Example:
 

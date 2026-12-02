@@ -7,6 +7,17 @@ number of changes in that release and is never reset.
 
 ## [Unreleased]
 
+## [3.12.294] – 2026-12-02
+- HTTP static file and SPA handlers (Windows): a request with `If-Modified-Since` equal to the file's `Last-Modified` now gets `304 Not Modified` (the file time was compared with milliseconds, so the file always counted as newer); Linux already behaved like this
+- Examples `fts`, `database1` and `date` work again: `fts` uses the current `add`/`find` parameters and the documented query syntax, `database1` uses an SQLite database in the temp folder instead of a local MySQL server, `date` uses the `infinity.date` functions (there is no `infinity.date` class)
+- **Changed:** `infinity.memory.increment`/`decrement` on a missing key start at 0: the result is `value` or `-value` (was always `1` for increment and `2147483647` for decrement, independent of `value`)
+- `infinity.fts.find`: prefix search works with two characters (`li*`); before, prefixes shorter than three characters were ignored and nothing was found
+- `infinity.lock` (Windows): the thread that holds a write lock can call `beginWrite`/`beginRead` again for the same name instead of deadlocking (as on Linux); every call needs its own `endWrite`/`endRead`
+- IMAP4, POP3 and SMTP clients: `authMode` `sasl` works (CRAM-SHA1, CRAM-MD5, PLAIN and LOGIN, the first one the server offers is used); before, no SASL mechanism was configured and the login always failed
+- Native extension template `extensions/example c`: uses the `libmujs` library of the runtime instead of an own MuJS copy, no longer frees the script state in `IFInitRuntime`, fixed header; only Windows x64 and Linux x64 build scripts
+- VS Code template `resources/vscode/tasks.json`: English labels, only Windows x64 and Linux x64, runs `js/main.js` of the workspace; `tsconfig.json` template writes source maps
+- `infinity.service.default.ini`: MIME type `.json=application/json` (as in `infinity.default.ini`)
+
 ## [3.11.285] – 2026-12-02
 - `infinity.encoding.ansi` is Windows-1252 on every platform (was UTF-8 on Linux) and lossless for all byte values; non-UTF-8 data (automatic detection in `hex.decode`, `url.decode`, `stream.readRawString`, file and JSON loading, HTTP charsets `iso-8859-1`/`windows-1252`) is decoded as Windows-1252 on Linux too
 - Mail parser detects the real charset: text parts without a charset no longer inherit Windows-1252, and text declared as US-ASCII/ISO-8859-1/Windows-1252 that is valid UTF-8 is decoded as UTF-8; raw 8-bit header text (e.g. UTF-8 subjects) is decoded as UTF-8 or Windows-1252

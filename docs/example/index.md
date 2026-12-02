@@ -224,7 +224,10 @@ try {
   );
 
   // Create admin user if it doesn't exist:
-  database.execute( 'INSERT OR IGNORE INTO users (username, password) VALUES("admin", "' + infinity.bcrypt.hash( 'Infinity-1' ) + '")' );
+  database.sql = 'INSERT OR IGNORE INTO users (username, password) VALUES (:username, :password)';
+  database.setParamValue( 'username', 'admin' );
+  database.setParamValue( 'password', infinity.bcrypt.hash( 'Infinity-1' ) );
+  database.execute();
 
   // Close database connection:
   database.disconnect();

@@ -6,7 +6,7 @@ Module: none (built-in)
 
 A lock is identified by an arbitrary, non-empty name; it is created on first use and is shared by all runtimes (main program, threads, HTTP handlers, ...) of the INFINITY.JS instance. The lock names are independent of `infinity.memory` namespaces: locking a name does not lock anything by itself, all code accessing the protected resource has to use the same lock name.
 
-Every `beginRead()` must be followed by exactly one `endRead()` and every `beginWrite()` by exactly one `endWrite()` with the same name, preferably in a `try`/`finally` block. Locks are not reentrant: do not call `beginRead()` or `beginWrite()` again for a name the current thread already holds, this may block forever. On Windows, several readers may hold a lock at the same time; on Linux, read locks are exclusive as well.
+Every `beginRead()` must be followed by exactly one `endRead()` and every `beginWrite()` by exactly one `endWrite()` with the same name, preferably in a `try`/`finally` block. The thread that holds the write lock of a name may call `beginWrite()` or `beginRead()` for it again (since 3.12; before, this blocked forever on Windows); each call needs its own `endWrite()`/`endRead()`. Do not call `beginWrite()` while holding only a read lock of the same name, this blocks forever. On Windows, several readers may hold a lock at the same time; on Linux, read locks are exclusive as well.
 
 <div class="doc-toc" markdown="1">
 

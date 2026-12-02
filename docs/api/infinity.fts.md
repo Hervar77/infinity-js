@@ -212,7 +212,7 @@ console.debug(infinity.fts.count('books'));
 
 Returns the results of a search with the given query under the specified namespace.
 
-The query consists of search terms separated by spaces (at most 10 terms are used). By default all terms must occur. A term can be prefixed with `+` (must occur), `|` (or) or `-` (must not occur); the operator can also be written as a separate word (e.g. `Adventures | Pinocchio`). A term ending with `*` matches all words starting with the given characters (at least 3 characters before the `*`, shorter terms are ignored like short words). If the whole query is enclosed in double quotes, a phrase search is performed: all terms must occur in the given order. The search is case-insensitive.
+The query consists of search terms separated by spaces (at most 10 terms are used). By default all terms must occur. A term can be prefixed with `+` (must occur), `|` (or) or `-` (must not occur); the operator can also be written as a separate word (e.g. `Adventures | Pinocchio`). A term ending with `*` matches all words starting with the given characters (at least 2 characters before the `*` since 3.12, before at least 3; shorter terms are ignored like short words). If the whole query is enclosed in double quotes, a phrase search is performed: all terms must occur in the given order. The search is case-insensitive.
 
 Signature:
 ```

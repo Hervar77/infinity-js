@@ -677,7 +677,7 @@ infinity.memory.clear('testNamespace');
 
 ## decrement() {: #infinity.memory.decrement_function .doc-function}
 
-Atomically decrements an integer counter inside the specified namespace and key and returns the new value. The counter can also be a number stored with `putNumber()` (it is truncated to an integer). Throws an error if the key contains a value of another type. Note: if the key does not exist, it is created with the value `2147483647` (independent of `value`). Decrementing removes an expiration setting of the entry. Read the counter with [`getNumber()`](#infinity.memory.getNumber_function).
+Atomically decrements an integer counter inside the specified namespace and key and returns the new value. The counter can also be a number stored with `putNumber()` (it is truncated to an integer). Throws an error if the key contains a value of another type. If the key does not exist, the counter starts at 0, so the result is `-value` (until 3.11: `2147483647`, independent of `value`). Decrementing removes an expiration setting of the entry. Read the counter with [`getNumber()`](#infinity.memory.getNumber_function).
 
 Signature:
 ```
@@ -1112,7 +1112,7 @@ if ( infinity.memory.getUpdateExpireOnAccess('testNamespace') ) {
 
 ## increment() {: #infinity.memory.increment_function .doc-function}
 
-Atomically increments an integer counter inside the specified namespace and key and returns the new value. If the key does not exist, it is created with the value `1` (independent of `value`). The counter can also be a number stored with `putNumber()` (it is truncated to an integer). Throws an error if the key contains a value of another type. Incrementing removes an expiration setting of the entry. Read the counter with [`getNumber()`](#infinity.memory.getNumber_function).
+Atomically increments an integer counter inside the specified namespace and key and returns the new value. If the key does not exist, the counter starts at 0, so the result is `value` (until 3.11: always `1`, independent of `value`). The counter can also be a number stored with `putNumber()` (it is truncated to an integer). Throws an error if the key contains a value of another type. Incrementing removes an expiration setting of the entry. Read the counter with [`getNumber()`](#infinity.memory.getNumber_function).
 
 Signature:
 ```

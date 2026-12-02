@@ -2,7 +2,9 @@
 
 Provides functionality for reading and writing structured `.ini` files.
 
-Attention: `.ini` files must use the ANSI (windows1252) charset in order to be read and written by these functions.
+The file is loaded into memory when the object is created. By default the file is read and written as UTF-8; another charset can be passed to the [constructor](#infinity.iniFile.constructor_function). Changes are written back to the file automatically when the object is freed, or immediately by calling [updateFile()](#infinity.iniFile.updateFile_function).
+
+Floating point values are always written and read with `.` as decimal separator.
 
 Module: `infinity.iniFile`
 
@@ -118,7 +120,7 @@ let myIniFile = new infinity.iniFile(fileName);
 
 ### constructor() {: #infinity.iniFile.constructor_function .doc-function}
 
-Lets you create an INFINITY.JS ini-file object instance. 
+Lets you create an INFINITY.JS ini-file object instance and loads the contents of the file into memory. If the file does not exist, an empty ini-file object is created and the file is written as soon as there are changes to save.
 
 Signature:
 ```typescript
@@ -130,7 +132,7 @@ Parameters:
 - fileName: `string`
   >The name of the ini-file.
 - encoding: [`infinity.encoding`](infinity.encoding.md#infinity.encoding_enum), optional
-  >The encoding of the file contents.
+  >The encoding of the file contents. Default is `infinity.encoding.utf8`.
 
 
 Example:
@@ -144,7 +146,7 @@ let myIniFile = new infinity.iniFile('../test.ini');
 
 ### deleteKey() {: #infinity.iniFile.deleteKey_function .doc-function}
 
-Deletes an entry with its value from the opened ini-file.
+Deletes an entry with its value from the opened ini-file. If the section contains the key more than once, only the first entry is deleted.
 
 Signature:
 ```typescript
@@ -193,7 +195,7 @@ myIniFile.eraseSection('testSection');
 
 ### free() {: #infinity.iniFile.free_function .doc-function}
 
-Frees up memory occupied by the ini-file object instance.
+Writes pending changes to the file and frees up memory occupied by the ini-file object instance. The object must not be used afterwards.
 
 Signature:
 ```typescript
@@ -465,7 +467,7 @@ if(myIniFile.sectionExists('testSection')){
 
 ### updateFile() {: #infinity.iniFile.updateFile_function .doc-function}
 
-Flushes the actual state of the file to storage.
+Writes the current in-memory state of the ini-file to the file.
 
 Signature:
 ```typescript
@@ -482,7 +484,7 @@ myIniFile.updateFile();
 
 ### valueExists() {: #infinity.iniFile.valueExists_function .doc-function}
 
-Specifies whether the given value exists at the specified key and section inside the opened ini-file in the.
+Specifies whether the given key exists in the specified section of the opened ini-file.
 
 Signature:
 ```typescript
@@ -510,7 +512,7 @@ myIniFile.valueExists('testSection', 'testSetting');
 
 ### writeBoolean() {: #infinity.iniFile.writeBoolean_function .doc-function}
 
-Writes the given boolean value to the specified key and section of the opened ini-file. 
+Writes the given boolean value to the specified key and section of the opened ini-file. The value is stored as `1` (true) or `0` (false).
 
 Signature:
 ```typescript

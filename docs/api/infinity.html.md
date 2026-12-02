@@ -14,8 +14,9 @@ Module: `infinity.html`
 
 - [decode](#infinity.html.decode_function)
 - [encode](#infinity.html.encode_function)
+- [toMarkdown](#infinity.html.toMarkdown_function)
+- [toStructuredText](#infinity.html.toStructuredText_function)
 - [toText](#infinity.html.toText_function)
-
 
 <div class="doc-toc-heading">Interfaces:</div>
 
@@ -35,6 +36,8 @@ Module: `infinity.html`
 
 ## parser {: #infinity.html.parser_class .doc-class}
 
+A sequential HTML parser. Each call of [parse()](#infinity.html.parser.parse_function) reads the next part of the HTML code (tag, text content, comment, etc.) and provides its data in the `cur...` properties.
+
 <div class="doc-toc" markdown="1">
 
 **Properties:**
@@ -48,6 +51,7 @@ Module: `infinity.html`
 - [curPartType](#infinity.html.parser.curPartType_property)
 - [curPosition](#infinity.html.parser.curPosition_property)
 - [curTagName](#infinity.html.parser.curTagName_property)
+- [text](#infinity.html.parser.text_property)
 
 **Methods:**
 
@@ -70,14 +74,19 @@ let myParser = new infinity.html.parser();
 // Load HTML content
 myParser.html = "<div data='test'>Hello <b>world</b>!</div>";
 
-// Parse the HTML
-myParser.parse();
+// Parse the HTML part by part
+while (myParser.parse()) {
+  if (myParser.curPartType == infinity.html.parser.partType.startTag)
+    console.log('Tag: ' + myParser.curTagName + ', Attributes: ' + JSON.stringify(myParser.curAttributes));
+  else if (myParser.curPartType == infinity.html.parser.partType.content)
+    console.log('Content: ' + myParser.curContent);
+}
+//Tag: div, Attributes: [{"name":"data","value":"test"}]
+//Content: Hello 
+//Tag: b, Attributes: []
+//...
 
-// Access parsed data
-let tag = myParser.curTagName;
-let attributes = myParser.curAttributes;
-console.log(`Current Tag: ${tag}, Attributes: ${JSON.stringify(attributes)}`);
-//Current Tag: div, Attributes: [{"name":"data","value":"test"}]
+myParser.free();
 ```
 
 ---
@@ -90,7 +99,7 @@ console.log(`Current Tag: ${tag}, Attributes: ${JSON.stringify(attributes)}`);
 
 Type: `string`
 
-Stores the HTML content to be parsed. This property should be set with the HTML string that needs to be processed before calling the parse() method.
+Stores the HTML content to be parsed. This property should be set with the HTML string that needs to be processed before calling the parse() method. Setting it resets the parse position.
 
 ---
 
@@ -98,15 +107,15 @@ Stores the HTML content to be parsed. This property should be set with the HTML 
 
 Type: `boolean`
 
-Specifies whether the parser should normalize the HTML content. When set to true, the parser will standardize the HTML by correcting common errors and inconsistencies, making the parsing process more reliable.
+If set to `true`, whitespace is trimmed from text content and attribute values. Default: `false`.
 
 ---
 
 ### strict {: #infinity.html.parser.strict_property .doc-property}
 
-Type: `booleanreadonlytext: string`
+Type: `boolean`
 
-Indicates whether the parser should operate in strict mode. In strict mode, the parser enforces more stringent HTML standards compliance, which can be useful for ensuring the quality and correctness of the HTML content.
+If set to `true` (the default), [parse()](#infinity.html.parser.parse_function) throws an error on malformed HTML (e.g. missing closing characters, quotes or closing script/style tags, or an invalid XML prolog). If set to `false`, the parser tolerates these errors.
 
 ---
 
@@ -114,7 +123,7 @@ Indicates whether the parser should operate in strict mode. In strict mode, the 
 
 Type: `string`
 
-Represents the entire HTML code currently loaded in the parser. This property is read-only and provides access to the original HTML content.
+Returns the HTML code of the current part (e.g. `<div class="a">` for a start tag), rebuilt from the parsed data.
 
 ---
 
@@ -130,7 +139,7 @@ Holds the attributes of the current HTML element being parsed. This read-only pr
 
 Type: `string`
 
-Contains the inner content of the current HTML element being parsed.
+Contains the text of the current part, if it is of the type `content`.
 
 ---
 
@@ -138,7 +147,7 @@ Contains the inner content of the current HTML element being parsed.
 
 Type: [`infinity.html.parser.partType`](#infinity.html.parser.partType_enum)
 
-Contains the inner content of the current HTML element being parsed. See [`partType`](#infinity.html.parser.partType_enum) for further details.
+Contains the type of the current part. See [`partType`](#infinity.html.parser.partType_enum) for further details.
 
 ---
 
@@ -146,7 +155,7 @@ Contains the inner content of the current HTML element being parsed. See [`partT
 
 Type: `string`
 
-Indicates the current position of the parser within the HTML content.
+Indicates the current position of the parser within the HTML content in the format `'(row:column)'`.
 
 ---
 
@@ -155,6 +164,14 @@ Indicates the current position of the parser within the HTML content.
 Type: `string`
 
 Stores the name of the current HTML tag being parsed.
+
+---
+
+### text {: #infinity.html.parser.text_property .doc-property .doc-readonly}
+
+Type: `string`
+
+Returns the plain text of the complete HTML content (tags removed, entities decoded, line breaks for `br`, `p`, `tr` and `div` tags). Reading this property parses the whole content and changes the parse position.
 
 ---
 
@@ -205,7 +222,7 @@ myParser.clear();
 
 ### free() {: #infinity.html.parser.free_function .doc-function}
 
-Frees up resources used by the parser. This method should be called to properly dispose of the parser when it's no longer needed.
+Frees up resources used by the parser. This method should be called to properly dispose of the parser when it's no longer needed. The instance must not be used afterwards.
 
 Signature:
 ```typescript
@@ -224,6 +241,8 @@ myParser.free();
 
 Loads HTML content from a specified file into the parser.
 
+**Note:** Up to version 3.10 this method was only registered under the name `readString`; since 3.11 it is available as `loadFromFile`, `readString` remains as an alias.
+
 Signature:
 ```typescript
 loadFromFile( fileName: string, encoding?: infinity.encoding ): void
@@ -235,7 +254,7 @@ Parameters:
   >Filename, relative path (location relative to the folder with the used INFINITY.JS executable file) or absolute path to the file to examine.
 
 - encoding: [`infinity.encoding`](infinity.encoding.md#infinity.encoding_enum), optional
-  >Specifies the character encoding of the file.
+  >Specifies the character encoding of the file. Default: UTF-8.
 
 
 Example:
@@ -261,10 +280,10 @@ Parameters:
   >The stream from which to read the HTML content. See [infinity.stream](infinity.stream.md)
 
 - encoding: [`infinity.encoding`](infinity.encoding.md#infinity.encoding_enum), optional
-  >Specifies the character encoding of the stream content.
+  >Specifies the character encoding of the stream content. Default: UTF-8.
 
 - fromBeginning: `boolean`, optional
-  >If `true`, reading starts from the beginning of the stream.
+  >If `true` (the default), reading starts from the beginning of the stream, otherwise from the current position.
 
 
 Example:
@@ -277,7 +296,7 @@ myParser.loadFromStream(stream);
 
 ### parse() {: #infinity.html.parser.parse_function .doc-function}
 
-Parses the loaded HTML content.
+Parses the next part of the loaded HTML content and updates the `cur...` properties. Returns `false` if the end of the content has been reached.
 
 Signature:
 ```typescript
@@ -328,7 +347,7 @@ let decodedHtml = infinity.html.decode('&lt;div&gt;Hello World&lt;/div&gt;');
 
 ## encode() {: #infinity.html.encode_function .doc-function}
 
-Encodes special characters in a string into HTML entities.
+Encodes the special characters `&`, `<`, `>`, `"` and `'` in a string into HTML entities.
 
 Signature:
 ```
@@ -352,9 +371,61 @@ let encodedHtml = infinity.html.encode('<div>Hello World</div>');
 
 ---
 
+## toMarkdown() {: #infinity.html.toMarkdown_function .doc-function}
+
+Converts HTML content to Markdown text.
+
+Signature:
+```
+toMarkdown( html: string ): string
+```
+
+Parameters:
+
+- html: `string`
+  >The HTML content to convert.
+
+
+Return type: `string`
+
+Example:
+
+```typescript
+infinity.loadModule('infinity.html');
+let markdown = infinity.html.toMarkdown('<h1>Title</h1><p>Hello <a href="https://example.com">World</a></p>');
+```
+
+---
+
+## toStructuredText() {: #infinity.html.toStructuredText_function .doc-function}
+
+Converts HTML content to plain text while keeping the text structure (paragraphs, line breaks, lists, quotes, tables and links).
+
+Signature:
+```
+toStructuredText( html: string ): string
+```
+
+Parameters:
+
+- html: `string`
+  >The HTML content to convert.
+
+
+Return type: `string`
+
+Example:
+
+```typescript
+infinity.loadModule('infinity.html');
+let text = infinity.html.toStructuredText('<ul><li>One</li><li>Two</li></ul>');
+```
+
+---
+
 ## toText() {: #infinity.html.toText_function .doc-function}
 
-Converts HTML content to plain text, stripping out HTML tags and entities.
+Converts HTML content to plain text, stripping out HTML tags and decoding entities. Line breaks are inserted for `br`, `p`, `tr` and `div` tags. Malformed HTML is tolerated.
 
 Signature:
 ```
@@ -436,7 +507,7 @@ Values:
 Example:
 
 ```typescript
-infinity.loadModule('infinity.html.parser');
+infinity.loadModule('infinity.html');
 let partType = infinity.html.parser.partType.emptyTag;
 ```
 

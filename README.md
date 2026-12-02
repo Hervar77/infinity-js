@@ -202,7 +202,7 @@ including the `libmujs` headers, are in the `extensions` folder of the release a
 | Platform | Status |
 |---|---|
 | Windows x64 | Supported (requires the Visual C++ Redistributable, included in the release under `redist`) |
-| Linux x64 | Supported (glibc based distributions, e.g. Debian, Ubuntu) |
+| Linux x64 | Supported: Ubuntu 24.04 LTS or newer (glibc 2.38 or newer) |
 
 ## License
 

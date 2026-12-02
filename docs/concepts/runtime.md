@@ -12,13 +12,22 @@ There's a couple of variables inside the `infinity` namespace that you should be
 - `infinity.terminated`
     This will always be `false` unless the current script should terminate itself. Scripts won't be forcefully terminated - instead this runtime variable will switch to `true` to signal the current script, that it should terminate itself. For your main program this might happen by the user pressing `ctrl+c` to abort the program, or by the operating system sending the INFINITY.JS process a signal to terminate. If you are writing a server application or a program that might run for a longer time, then make sure that you regularly check the value of `infinity.terminated` to ensure that your program reacts (and terminates) when requested to do so.
 
-    Scripts that run as threads in parallel to the main program will be told to terminate the same way, e.g. if the main program calls the thread's `stop()` method. For more details on using threads, refer to the [infinity.thread](../api/infinity.thread.md) reference documentation.
+    Inside a thread, `infinity.terminated` reflects the termination flag of the main program.
+
+- `infinity.threadTerminated`
+    Only available in scripts that run as threads (see [infinity.thread](../api/infinity.thread.md)). It switches to `true` when the main program calls the thread's `stop()` method. Threads should check both `infinity.terminated` and `infinity.threadTerminated` in their loops.
 
 - `infinity.current.root`
     The path of the folder containing the main program file (usually your `main.js`).
 
+- `infinity.current.run`
+    The path of the folder containing the INFINITY.JS executable (e.g. `bin/win-x64/`).
+
 - `infinity.current.temp`
-    The path of INFINITY.JS's `temp` folder.
+    The path of INFINITY.JS's `temp` folder (`../temp` relative to the executable). The folder is created on startup and its content is deleted on startup and on exit.
+
+- `infinity.current.dir`, `infinity.current.file`
+    The folder and the file name of the script that is currently executed (e.g. an included file).
 
 There are a couple more variables that are described in the api reference, e.g. the [infinity](../api/infinity.md) namespace and the [infinity.current](../api/infinity.current.md) namespace.
 
@@ -27,8 +36,8 @@ There are a couple more variables that are described in the api reference, e.g. 
 
 You can find a complete list and description of the runtime functions in the [API reference](../api/index.md), but here are some that you might find useful:
 
-- `infinity.terminate()`
-    This will set the `infinity.terminated` variable of the main program and all threads to `false`, no matter if you call the function from the main program or a thread. So, calling this function anywhere in your application will ask your main program to terminate.
+- `infinity.terminate( exitCode? )`
+    This will set the `infinity.terminated` variable of the main program (and therefore of all threads) to `true`, no matter if you call the function from the main program or a thread. So, calling this function anywhere in your application will ask your main program to terminate. The optional `exitCode` is returned by the INFINITY.JS process, e.g. to let systemd restart a service with `Restart=on-failure`.
 
 - `infinity.getGlobal( name )`
     Returns the value of a global variable (or namespace) by its name. Since there is no global `window` object like in web browser environments, you can use this function to get global variables by their name. Of course you can just write them normally like `let root = infinity.current.root;`, but if you want to use a variable name, you might need this function.
@@ -107,23 +116,25 @@ graph TB
 
 Threads in INFINITY.JS follow a simple lifecycle:
 
-1. **Creation**: `let thread = new infinity.thread('script.js', priority)`
+1. **Creation**: `let thread = new infinity.thread('script.js', priority, onTerminated)` - the script path is relative to the main program folder
 2. **Start**: `thread.start()` - Begins parallel execution
 3. **Execution**: Thread runs its JavaScript file independently
-4. **Termination**: `thread.stop()` - Sets `infinity.threadTerminated = true` in the thread
+4. **Termination**: `thread.stop()` - Sets `infinity.threadTerminated = true` in the thread and waits until the thread script has finished
 5. **Cleanup**: Thread checks `infinity.threadTerminated` and exits gracefully
+
+A thread also ends when its script reaches the end. The thread object's `terminated` property tells the main program whether the thread has finished. The optional `onTerminated` callback receives the thread's result (set in the thread with `infinity.thread.result = ...`) and an error message; it is executed in the main thread, e.g. while the main program calls `infinity.processEvents()`.
 
 ### Thread Priorities
 
-Threads can be created with different priorities to control CPU allocation:
+Threads can be created with different priorities to control CPU allocation (thread priorities are currently only applied under Windows):
 
 ```typescript
 infinity.thread.priority.idle          // Lowest priority
 infinity.thread.priority.lowest
 infinity.thread.priority.lower
 infinity.thread.priority.normal        // Default
+infinity.thread.priority.high
 infinity.thread.priority.higher
-infinity.thread.priority.highest
 infinity.thread.priority.timeCritical  // Highest priority
 ```
 
@@ -141,16 +152,18 @@ infinity.loadModule('infinity.thread');
 let worker = new infinity.thread('worker.js', infinity.thread.priority.normal);
 worker.start();
 
-// Later...
-worker.stop();
-while (!worker.terminated) {
-    infinity.sleep(100);
+while (!infinity.terminated) {
+    infinity.event.processQueue();
+    infinity.sleep(25);
 }
+
+// Ask the thread to terminate and wait until it has finished:
+worker.stop();
 ```
 
 ```typescript
 // worker.js
-while (!infinity.threadTerminated) {
+while (!infinity.terminated && !infinity.threadTerminated) {
     // Do work
     infinity.event.processQueue();
     infinity.sleep(100);
@@ -232,13 +245,13 @@ graph LR
 - **Asynchronous**: Events are queued, not executed immediately
 - **Thread-Safe**: Multiple threads can send events concurrently
 - **Decoupled**: Senders don't need to know about receivers
-- **Flexible**: Any serializable data can be passed as parameters
+- **Flexible**: Any JSON-serializable data can be passed as parameters
 
 **Usage Pattern:**
 ```typescript
 // Register event handler (in any thread or main program)
 infinity.event.register('taskComplete', function(params: any): void {
-    console.log('Task completed:', params.taskId);
+    console.log('Task completed: ' + params.taskId);
     // Process the event
 });
 
@@ -256,7 +269,8 @@ while (!infinity.terminated) {
 - Events are only processed when `processQueue()` is called
 - Each thread must call `processQueue()` to receive its events
 - Event handlers execute synchronously during `processQueue()`
-- Events sent between threads are copied, not shared by reference
+- Events sent between threads are copied (as JSON), not shared by reference
+- Each script can register only one handler per event name; call `infinity.event.unregister()` before registering a new one
 
 Now that you know some of the useful global runtime features, we'll show you how to split your source code into multiple files by using INFINITY.JS's include mechanism: [Includes](includes.md)
 

@@ -6,10 +6,11 @@ owners under the license given below. The full license texts are available from 
 | Component | Used for | License | Delivered as |
 |---|---|---|---|
 | [MuJS](https://mujs.com/) | JavaScript engine (ECMAScript 5) | ISC License | `libmujs.dll` / `libmujs.so` |
-| [OpenSSL](https://www.openssl.org/) | TLS, cryptography | OpenSSL License and SSLeay License (1.1.x) | `libcrypto`, `libssl`, `openssl.exe` |
+| [OpenSSL](https://www.openssl.org/) 3.5 | TLS, cryptography | Apache License 2.0 | `libcrypto`, `libssl`, `openssl.exe` / `openssl` |
 | [PDFium](https://pdfium.googlesource.com/pdfium/) | PDF rendering and text extraction | BSD 3-Clause License (parts Apache License 2.0) | `pdfium.dll` / built in |
 | [FreeImage](https://freeimage.sourceforge.io/) | Image formats | FreeImage Public License 1.0 (chosen from FIPL / GPL dual license) | `freeimage.dll` / `libfreeimage.so.3` |
-| [Indy (Internet Direct)](https://www.indyproject.org/) | Networking, OpenSSL binding | Indy Modified BSD License | built in |
+| [Indy (Internet Direct)](https://www.indyproject.org/) | Networking | Indy Modified BSD License | built in |
+| [TaurusTLS](https://github.com/TaurusTLS-Developers/TaurusTLS) | OpenSSL binding for Indy | Modified BSD License (chosen from BSD / MPL 1.1 dual license) | built in |
 | [Devart UniDAC](https://www.devart.com/unidac/) | Database access | Commercial license, royalty-free redistribution of compiled applications | built in |
 | Embarcadero Delphi RTL | Runtime library | Embarcadero license, redistributable as part of compiled applications | built in |
 | [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) | Windows runtime libraries | Microsoft Software License Terms | `redist/vc_redist.x64.exe` |
@@ -19,9 +20,9 @@ INFINITY.JS binaries.
 
 ## Notes
 
-- **OpenSSL:** "This product includes software developed by the OpenSSL Project for use in the OpenSSL Toolkit
-  (http://www.openssl.org/)" and "This product includes cryptographic software written by Eric Young
-  (eay@cryptsoft.com)". A switch to OpenSSL 3.x (Apache License 2.0) is planned.
+- **OpenSSL:** Copyright (c) The OpenSSL Project Authors, Copyright (c) 1995-1998 Eric A. Young, Tim J. Hudson.
+  Licensed under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0); the OpenSSL binaries
+  are delivered unmodified.
 - **FreeImage:** "This software uses the FreeImage open source image library. See http://freeimage.sourceforge.net
   for details. FreeImage is used under the FIPL, version 1.0."
 

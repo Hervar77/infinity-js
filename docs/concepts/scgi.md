@@ -53,7 +53,10 @@ The server is started using the start() method and can be stopped with stop(). T
 You initialize the SCGI server with the infinity.scgi.server class, where you can configure various parameters, such as port and request handling options.
 
 ```typescript
-let myScgi = new infinity.scgi.server(false, false, false, 9000);
+infinity.loadModule('infinity.scgi');
+
+// allowCrossOrigin, compress, accessLog, port
+let myScgi = new infinity.scgi.server(false, false, true, 9000);
 ```
 
 ### Registering handlers for different request types (e.g., serving static files, handling JSON-RPC calls).
@@ -67,7 +70,7 @@ myScgi.registerHandler(infinity.scgi.server.handler.staticFile, '/', '../web/');
 
 - Example: Registering a JSON-RPC Handler
 ```typescript
-scgi.registerHandler(infinity.scgi.server.handler.jsonRpc, '/v1/jsonrpc');
+myScgi.registerHandler(infinity.scgi.server.handler.jsonRpc, '/v1/jsonrpc');
 ```
 
 ### Defining and registering services with custom methods for specific functionalities.
@@ -78,7 +81,7 @@ myScgi.registerService('system', 'system', 'system.js', [
   {name: 'getVersion', result: 'string'}
 ]);
 ```
-The `system.js` file would be containing the following code:
+The `system.js` file (compiled from `system.ts`, path relative to the main program folder) would be containing the following code:
 
 ```typescript
 namespace system {
@@ -88,7 +91,7 @@ namespace system {
   }
 
   export function getVersion(): string {
-    return '2.0.0 build 1234';
+    return infinity.version;
   }
 }
 ```
@@ -107,3 +110,16 @@ myScgi.stop();
 ```
 
 This setup enables INFINITY.JS to function as a versatile backend for web applications, capable of handling various request types efficiently.
+
+A complete version of this program is included in the `examples/scgi` folder of the release archive.
+
+## Web Server Configuration
+
+The web server forwards the requests to the SCGI port of INFINITY.JS. For Nginx, the release archive contains a matching parameter file in `resources/nginx/scgi_params`. A minimal location block looks like this:
+
+```nginx
+location / {
+    include scgi_params;
+    scgi_pass 127.0.0.1:9000;
+}
+```

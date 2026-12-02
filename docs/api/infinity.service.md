@@ -1,8 +1,10 @@
 ﻿# infinity.service
 
-Provides functionality for checking and controling operating system services.
+Provides functionality for checking and controlling operating system services.
 
 Module: `infinity.service`
+
+>Note: This module is only available on Windows. On other platforms, `infinity.loadModule('infinity.service')` throws an error (`Module infinity.service not found`). Controlling services usually requires administrator rights.
 
 <div class="doc-toc" markdown="1">
 
@@ -28,8 +30,8 @@ infinity.loadModule('infinity.service');
 
 console.debug(infinity.service.exists('MariaDB'));
 console.debug(infinity.service.getStatus('MariaDB'));
-console.debug(infinity.service.start('MariaDB', true));
-console.debug(infinity.service.stop('Druckwarteschlange', true, true));
+console.debug(infinity.service.start('MariaDB', 30));
+console.debug(infinity.service.stop('Spooler', 30, true));
 console.debug(infinity.service.setStartupType('MariaDB', infinity.service.startupType.autoStart));
 ```
 
@@ -51,7 +53,7 @@ exists( serviceName: string ): boolean
 Parameters:
 
 - serviceName: `string`
-  >The name of the service to be checked.
+  >The name of the service to be checked (the service name, not the display name).
 
 
 Return type: `boolean`
@@ -69,7 +71,7 @@ if ( infinity.service.exists('MariaDB') ) {
 
 ## getStatus() {: #infinity.service.getStatus_function .doc-function}
 
-Returns the running status of the operating system service according to [`status`](#infinity.service.status_enum)
+Returns the running status of the operating system service according to [`status`](#infinity.service.status_enum). Returns `unknown` if the service does not exist or its status cannot be queried.
 
 Signature:
 ```
@@ -126,11 +128,11 @@ if ( infinity.service.setStartupType('MariaDB', infinity.service.startupType.aut
 
 ## start() {: #infinity.service.start_function .doc-function}
 
-Attempts to start the specified operating system service. Returns a boolean value indicating success or failure.
+Attempts to start the specified operating system service and waits until the service is running or stopped again. Returns `true` if the service is running afterwards (also if it was already running).
 
 Signature:
 ```
-start( serviceName: string, waitFor?: boolean ): boolean
+start( serviceName: string, waitFor?: number ): boolean
 ```
 
 Parameters:
@@ -138,8 +140,8 @@ Parameters:
 - serviceName: `string`
   >The name of the service to be started.
 
-- waitFor: `boolean`, optional
-  >Whether to wait for the operation to complete.
+- waitFor: `number`, optional
+  >Maximum number of seconds to wait for the service to be running. `0` or omitted: wait without time limit.
 
 
 Return type: `boolean`
@@ -157,11 +159,11 @@ if ( infinity.service.start('MariaDB') ) {
 
 ## stop() {: #infinity.service.stop_function .doc-function}
 
-Attempts to stop the specified operating system service. Returns a boolean value indicating success or failure.
+Attempts to stop the specified operating system service and waits until the service is stopped. Returns `true` if the service is stopped afterwards (or, with `force`, if its process has been killed).
 
 Signature:
 ```
-stop( serviceName: string, waitFor?: boolean, force?: boolean ): boolean
+stop( serviceName: string, waitFor?: number, force?: boolean ): boolean
 ```
 
 Parameters:
@@ -169,11 +171,11 @@ Parameters:
 - serviceName: `string`
   >The name of the service to be stopped.
 
-- waitFor: `boolean`, optional
-  >Whether to wait for the operation to complete.
+- waitFor: `number`, optional
+  >Maximum number of seconds to wait for the service to stop. `0` or omitted: wait without time limit.
 
 - force: `boolean`, optional
-  >Whether to attempt a forceful shutdown of the service.
+  >If `true` and the service has not stopped within `waitFor` seconds, the process of the service is killed. Default: `false`.
 
 
 Return type: `boolean`
@@ -182,7 +184,7 @@ Example:
 
 ```typescript
 infinity.loadModule('infinity.service');
-if ( infinity.service.stop('MariaDB') ) {
+if ( infinity.service.stop('MariaDB', 60) ) {
   //...
 }
 ```

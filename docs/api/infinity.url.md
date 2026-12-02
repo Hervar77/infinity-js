@@ -1,6 +1,6 @@
 ﻿# infinity.url
 
-Provides URL-encoding and decoding functionality.
+Provides URL-encoding and decoding functionality. The `infinity.url` namespace is provided by the `infinity.encoding` module.
 
 Module: `infinity.encoding`
 
@@ -36,7 +36,7 @@ console.debug(decodedData);
 
 ## decode() {: #infinity.url.decode_function .doc-function}
 
-Attempts to decode the given string from URL-encoding and returns the results.
+Decodes the given URL-encoded string and returns the result. Percent-encoded bytes (`%XX`) and `%uXXXX` sequences are decoded and `+` is converted to a space.
 
 Signature:
 ```
@@ -48,8 +48,8 @@ Parameters:
 - value: `string`
   >The string to decode.
 
-- encoding: [`infinity.encoding`](infinity.encoding.md#enums) enums), optional
-  >The target encoding (one of the [infinity.encoding](infinity.encoding.md#enums) enums).
+- encoding: [`infinity.encoding`](infinity.encoding.md#infinity.encoding_enum), optional
+  >The character encoding of the decoded bytes. If omitted, the bytes are decoded as UTF-8 (Windows-1252 if they are not valid UTF-8); `%uXXXX` sequences are then added as UTF-8 (before 3.11 they caused an access violation without `encoding`).
 
 
 Return type: `string`
@@ -65,7 +65,7 @@ let decodedData = infinity.url.decode(encodedData, infinity.encoding.utf8);
 
 ## encode() {: #infinity.url.encode_function .doc-function}
 
-Encodes the given string to URL-encoding and returns the results.
+Encodes the given string to URL-encoding and returns the result. Control characters, spaces, non-ASCII characters and the characters `! # $ % & ' ( ) * + / \ : ; = ? @ [ ] { } ,` are percent-encoded; all other characters are kept.
 
 Signature:
 ```
@@ -77,8 +77,8 @@ Parameters:
 - value: `string`
   >The string to encode.
 
-- encoding: [`infinity.encoding`](infinity.encoding.md#enums) enums), optional
-  >The source encoding (one of the [infinity.encoding](infinity.encoding.md#enums) enums).
+- encoding: [`infinity.encoding`](infinity.encoding.md#infinity.encoding_enum), optional
+  >The character encoding used to convert the characters to bytes before percent-encoding. Default: UTF-8.
 
 
 Return type: `string`

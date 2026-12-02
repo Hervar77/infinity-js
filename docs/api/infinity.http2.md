@@ -1,20 +1,20 @@
 ﻿# infinity.http2
 
-Povides HTTP/2 server and session functionality.
+Provides HTTP/2 server functionality with WebSocket support.
 
 Module: `infinity.http2`
 
 ## HTTP/2 Server Architecture Overview
 
-The INFINITY.JS HTTP/2 server uses the same multi-threaded architecture as the HTTP server, with additional support for HTTP/2-specific features like multiplexing, server push, and WebSocket connections over HTTP/2.
+The INFINITY.JS HTTP/2 server uses the same multi-threaded architecture as the HTTP server, with additional support for HTTP/2 multiplexing and WebSocket connections.
 
 ### Architecture Highlights
 
 HTTP/2 servers in INFINITY.JS benefit from:
 - **Same Thread Pool Model**: Uses `maxConnections` and `poolSize` parameters (see [HTTP Architecture](infinity.http.md#http-server-architecture-overview) for details)
 - **HTTP/2 Multiplexing**: Multiple requests/responses on single TCP connection
-- **Server Push**: Proactive resource delivery to clients
-- **WebSocket Support**: Bidirectional communication with `onMessage` and `onBinary` handlers
+- **WebSocket Support**: Bidirectional communication with the scripts set in the `onMessage` and `onBinary` properties
+- **Channels**: WebSocket clients can subscribe to channels, the server can broadcast data to all clients of a channel
 - **Connection Reuse**: Reduced latency through persistent connections
 
 ```mermaid
@@ -47,7 +47,7 @@ graph TB
     Queue -.->|"Assign Stream"| Worker2
     Queue -.->|"Assign Stream"| WorkerN
 
-    Worker1 -.->|"Response + Push"| Client
+    Worker1 -.->|"Response"| Client
     Worker2 -.->|"WebSocket Frame"| Client
     WorkerN -.->|"Response"| Client
 
@@ -67,38 +67,36 @@ graph TB
 - Each stream processed independently by worker threads
 - Eliminates head-of-line blocking from HTTP/1.1
 
-**Server Push:**
+**WebSocket Support:**
+
+The `onMessage` and `onBinary` properties of the server contain the file names of scripts that are executed for each received WebSocket text or binary message. Inside these scripts, the [`infinity.http2.session`](#infinity.http2.session_namespace) namespace gives access to the message and the connection:
+
+main.ts:
 ```typescript
-// Push resources proactively to client
-infinity.http2.session.push('/styles.css', {
-    'content-type': 'text/css'
-}, cssContent);
+infinity.loadModule('infinity.http2');
+
+let server = new infinity.http2.server(true);
+server.onMessage = 'message.js';
+server.start();
 ```
 
-**WebSocket Support:**
+message.ts:
 ```typescript
-server.onMessage = function(message: string): void {
-    console.log('WebSocket message:', message);
-    infinity.http2.session.sendMessage('Echo: ' + message);
-};
-
-server.onBinary = function(data: ArrayBuffer): void {
-    console.log('Binary data received:', data.byteLength);
-    infinity.http2.session.sendBinary(data);
-};
+console.log('WebSocket message: ' + infinity.http2.session.message);
+infinity.http2.session.writeString('Echo: ' + infinity.http2.session.message);
 ```
 
 **Connection Management:**
-- HTTP/2 requires TLS (HTTPS)
-- Connections use ALPN for protocol negotiation
-- Each connection can handle 100+ concurrent streams
+- Browsers only use HTTP/2 over TLS (HTTPS)
+- Up to 256 concurrent streams per connection
 - Worker threads assigned per stream, not per connection
 
 **Performance Benefits:**
 - Reduced latency through multiplexing
 - Header compression (HPACK) reduces bandwidth
-- Server push eliminates round trips
 - Binary protocol improves parsing efficiency
+
+**Request and response data:** Scripts of `custom` handlers and service methods registered with `httpEnvironment: true` access the request and response data via [`infinity.http.request`](infinity.http.md#infinity.http.request_namespace) and [`infinity.http.response`](infinity.http.md#infinity.http.response_namespace) (there are no `infinity.http2.request` and `infinity.http2.response` namespaces).
 
 For detailed thread pool architecture and configuration guidelines, see [HTTP Server Architecture Overview](infinity.http.md#http-server-architecture-overview).
 
@@ -112,20 +110,13 @@ For detailed thread pool architecture and configuration guidelines, see [HTTP Se
 
 <div class="doc-toc-heading">Namespaces:</div>
 
-- [request](#infinity.http2.request_namespace)
-- [response](#infinity.http2.response_namespace)
 - [server](#infinity.http2.server_namespace)
 - [session](#infinity.http2.session_namespace)
 
 <div class="doc-toc-heading">Interfaces:</div>
 
-- [cookiesArray](#infinity.http2.cookiesArray_interface)
-- [filesArray](#infinity.http2.filesArray_interface)
 - [headerArray](#infinity.http2.headerArray_interface)
 - [methodArray](#infinity.http2.methodArray_interface)
-- [rangeArray](#infinity.http2.rangeArray_interface)
-- [stringArray](#infinity.http2.stringArray_interface)
-- [valuesArray](#infinity.http2.valuesArray_interface)
 
 </div>
 
@@ -139,7 +130,9 @@ For detailed thread pool architecture and configuration guidelines, see [HTTP Se
 
 ## server {: #infinity.http2.server_class .doc-class}
 
-Allows for your instance of INFINITY.JS to act as an HTTP/2-server. Lets you receive requests and send data. Can register handlers for static files, REST requests, the JSON-RPC protocol and API calls (require the simultaneous usage of [registerHandler()](#infinity.http2.server.registerHandler_function) and [registerService()](#infinity.http2.server.registerService_function)). JSON-RPC and REST handlers can be combined in one service.
+Allows for your instance of INFINITY.JS to act as an HTTP/2-server (also supporting HTTP/1.1 and WebSocket connections). Lets you receive requests and send data. Can register handlers for static files, single page applications, custom scripts, REST requests, the JSON-RPC protocol, API descriptions and a status report (JSON-RPC, REST and API handlers require the simultaneous usage of [registerHandler()](#infinity.http2.server.registerHandler_function) and [registerService()](#infinity.http2.server.registerService_function)). JSON-RPC and REST handlers can be combined in one service. The handlers work like the handlers of [infinity.http.server](infinity.http.md#infinity.http.server_class); request and response data is available via [`infinity.http.request`](infinity.http.md#infinity.http.request_namespace) and [`infinity.http.response`](infinity.http.md#infinity.http.response_namespace).
+
+The server instance has no `free()` method; it is released when the object is garbage collected.
 
 <div class="doc-toc" markdown="1">
 
@@ -152,6 +145,8 @@ Allows for your instance of INFINITY.JS to act as an HTTP/2-server. Lets you rec
 
 - [constructor()](#infinity.http2.server.constructor_function)
 - [broadcast()](#infinity.http2.server.broadcast_function)
+- [broadcastStream()](#infinity.http2.server.broadcastStream_function)
+- [broadcastString()](#infinity.http2.server.broadcastString_function)
 - [registerHandler()](#infinity.http2.server.registerHandler_function)
 - [registerService()](#infinity.http2.server.registerService_function)
 - [registerTypes()](#infinity.http2.server.registerTypes_function)
@@ -234,10 +229,9 @@ Example POST-request against `/v1/jsonrpc`:
 
 Type: `string`
 
-The filename (relative to the main script) of the script that will handle binary requests. Within that script, you can access the infinity.http2.session object, which will contain (among others) the following properties:
+The filename (relative to the folder of the main script) of the script that is executed for each binary WebSocket message. The property is evaluated by [start()](#infinity.http2.server.start_function), which throws an error if the file does not exist. Default: `''` (binary messages are ignored). Within that script, you can access the infinity.http2.session object, which will contain (among others) the following property:
 
-- [`message`](#infinity.http2.session.message_property): the message data that has been sent by the client
-- [`fileName`](#infinity.http2.session.fileName_property): the absolute path to the file containing the binary data sent by the client
+- [`fileName`](#infinity.http2.session.fileName_property): the path to a temporary file containing the binary data sent by the client (the file is deleted after the script has finished)
 
 ---
 
@@ -245,9 +239,9 @@ The filename (relative to the main script) of the script that will handle binary
 
 Type: `string`
 
-Script filename (relative to the main script) that will handle message requests. Within that script, you can access the infinity.http2.session object, which will contain (among others) the following property:
+The filename (relative to the folder of the main script) of the script that is executed for each text WebSocket message. The property is evaluated by [start()](#infinity.http2.server.start_function), which throws an error if the file does not exist. Default: `''` (text messages are ignored). Within that script, you can access the infinity.http2.session object, which will contain (among others) the following property:
 
-- [`message`](#infinity.http2.session.message_property): the message data that has been sent by the client
+- [`message`](#infinity.http2.session.message_property): the message text that has been sent by the client
 
 ---
 
@@ -267,44 +261,43 @@ constructor( ssl?: boolean, verifyCertificate?: boolean, allowCrossOrigin?: bool
 Parameters:
 
 - ssl: `boolean`, optional
-  >For using SSL connections.
+  >For using SSL connections. Default: `false`. If enabled, the server initially uses the certificate files `infinity.crt`, `infinity.key` and `infinity.root.crt` from the `resources` folder next to the folder of the INFINITY.JS executable. Use [setCertificate()](#infinity.http2.server.setCertificate_function) to set other certificate files.
 
 - verifyCertificate: `boolean`, optional
-  >Whether to verify the SSL-Certificate.
+  >Whether to verify SSL client certificates. Default: `false`.
 
 - allowCrossOrigin: `boolean`, optional
-  >For allowing cross-origin-requests.
+  >For allowing cross-origin-requests (CORS headers). Default: `false`.
 
 - compress: `boolean`, optional
-  >For turning compression on or off.
+  >For turning compression of responses on or off. Default: `false`.
 
 - accessLog: `boolean`, optional
-  >For turning on or off the logging of all access events.
+  >For turning on or off the logging of all requests to the console/log file. Default: `false`.
 
 - iocp: `boolean`, optional
-  >Specifies the usage of the input/output completion port.
+  >Specifies the usage of I/O completion ports (Windows) for socket handling. Default: `false`.
 
 - port: `number`, optional
-  >Specifies the port to listen on.
+  >Specifies the port to listen on. Default: `443` if `ssl` is `true`, otherwise `80`.
 
 - maxConnections: `number`, optional
-  >Specifies the number of simultaneous connections.
+  >Specifies the maximum number of simultaneous connections. Default: `0` (unlimited).
 
 - poolSize: `number`, optional
-  >Specifies the number of worker threads to be held ready.
+  >Specifies the number of worker threads to be held ready. Default: `0` (no thread pool).
 
 - maxContentLength: `number`, optional
-  >Specifies the maximum number of bytes (content-length header) that the server accepts in http requests.
+  >Specifies the maximum number of bytes (content-length header) that the server accepts in http requests. Default: `104857600` (100 MB).
 
 - slowRequestTime: `number`, optional
-  >Specifies how many seconds the processing of a request is allowed to take without being logged as "slow". Accepts decimals with `.` as well.
-
+  >Specifies how many seconds the processing of a request is allowed to take without being logged as "slow". Accepts decimals with `.` as well. Default: `0` (slow requests are not logged).
 
 - protocol: [`infinity.http2.server.protocol`](#infinity.http2.server.protocol_enum), optional
-  >Specifies the encryption protocol to be used.
+  >Specifies the TLS version to be used. Default: `all`.
 
 - maxRateCounter: `number`, optional
-  >The maximum number of requests that a client can make in a specific time frame for rate limiting.
+  >The maximum number of rate counters (one per handler and client IP address) tracked for rate limiting (see the `limit`, `period` and `delay` parameters of [registerHandler()](#infinity.http2.server.registerHandler_function)). If more addresses are tracked, all rate counters are reset. Default: `0` (unlimited).
 
 
 Example:
@@ -316,9 +309,9 @@ let myServer = new infinity.http2.server(true, false, false, false, false, false
 
 ---
 
-### broadcast(data) {: #infinity.http2.server.broadcast_function .doc-function}
+### broadcast() {: #infinity.http2.server.broadcast_function .doc-function}
 
-Sends data to all clients that have subscribed to a specific channel. The channel name can be chosen arbitrarily and the data will be sent to all clients that are subscribed to the channel by this name.
+Sends data as JSON text message to all WebSocket clients that have subscribed to a specific channel. The channel name can be chosen arbitrarily and the data will be sent to all clients that are subscribed to the channel by this name.
 
 Signature:
 ```typescript
@@ -328,11 +321,11 @@ broadcast( data: any, channel?: string, exclude?: string, include?: string ): vo
 Parameters:
 
 - data: `any`
-  >Data to be sent (can be any object, number, string, etc.).
+  >Data to be sent (can be any object, number, string, etc.). The data is serialized to JSON, so a string is sent including quotes; use [broadcastString()](#infinity.http2.server.broadcastString_function) to send a string as it is.
 
 
 - channel: `string`, optional
-  >Channel name.
+  >Channel name. If omitted, the data is sent to all clients.
 
 - exclude: `string`, optional
   >Comma-separated list of client ids to exclude from the broadcast.
@@ -344,18 +337,18 @@ Parameters:
 Example:
 
 ```typescript
-myServer.broadcast(data);
+myServer.broadcast({event: 'update', id: 1}, 'news');
 ```
 
 ---
 
-### broadcast(stream) {: #infinity.http2.server.broadcast_function .doc-function}
+### broadcastStream() {: #infinity.http2.server.broadcastStream_function .doc-function}
 
-Sends data from a stream to all clients that have subscribed a specific channel. The channel name can be chosen arbitrarily and the data will be sent to all clients that are subscribed to the channel by this name.
+Sends data from a stream as binary message to all WebSocket clients that have subscribed to a specific channel. The channel name can be chosen arbitrarily and the data will be sent to all clients that are subscribed to the channel by this name.
 
 Signature:
 ```typescript
-broadcast( stream: infinity.stream, channel?: string, exclude?: string, include?: string ): void
+broadcastStream( stream: infinity.stream, channel?: string, exclude?: string, include?: string ): void
 ```
 
 Parameters:
@@ -365,7 +358,7 @@ Parameters:
 
 
 - channel: `string`, optional
-  >Channel name.
+  >Channel name. If omitted, the data is sent to all clients.
 
 - exclude: `string`, optional
   >Comma-separated list of client ids to exclude from the broadcast.
@@ -377,18 +370,18 @@ Parameters:
 Example:
 
 ```typescript
-myServer.broadcast(stream);
+myServer.broadcastStream(stream, 'news');
 ```
 
 ---
 
-### broadcast(message) {: #infinity.http2.server.broadcast_function .doc-function}
+### broadcastString() {: #infinity.http2.server.broadcastString_function .doc-function}
 
-Sends a string message to all clients that have subscribed to a specific channel. The channel name can be chosen arbitrarily and the data will be sent to all clients that are subscribed to the channel by this name.
+Sends a string as text message to all WebSocket clients that have subscribed to a specific channel. The channel name can be chosen arbitrarily and the data will be sent to all clients that are subscribed to the channel by this name.
 
 Signature:
 ```typescript
-broadcast( message: string, channel?: string, exclude?: string, include?: string ): void
+broadcastString( message: string, channel?: string, exclude?: string, include?: string ): void
 ```
 
 Parameters:
@@ -398,7 +391,7 @@ Parameters:
 
 
 - channel: `string`, optional
-  >Channel name.
+  >Channel name. If omitted, the message is sent to all clients.
 
 - exclude: `string`, optional
   >Comma-separated list of client ids to exclude from the broadcast.
@@ -410,18 +403,26 @@ Parameters:
 Example:
 
 ```typescript
-myServer.broadcast(message);
+myServer.broadcastString('Hello subscribers', 'news');
 ```
 
 ---
 
 ### registerHandler() {: #infinity.http2.server.registerHandler_function .doc-function}
 
-Registers a handler for client requests, invoking additional resources, including caching functionality.
+Registers a handler for client requests on the given path. The meaning of the parameters following `path` depends on the handler type:
 
-Signature:
+- `jsonRpc`, `rest`, `api` and `status`: `registerHandler(handler, path, limit?, period?, delay?)`
+- `custom`: `registerHandler(handler, path, alias, limit?, period?, delay?)`
+- `staticFile` and `spa`: `registerHandler(handler, path, alias, expire?, maxCacheSize?, headers?, limit?, period?, delay?)`
+
+A handler registered for an already registered path replaces the previous handler. See [infinity.http.server.registerHandler()](infinity.http.md#infinity.http.server.registerHandler_function) for details.
+
+Signatures:
 ```typescript
-registerHandler( handler: infinity.http2.server.handler, path: string, alias?: string, expire?: number, maxCacheSize?: number, headers?: infinity.http2.headerArray ): void
+registerHandler( handler: infinity.http2.server.handler, path: string, limit?: number, period?: number, delay?: number ): void
+registerHandler( handler: infinity.http2.server.handler, path: string, alias: string, limit?: number, period?: number, delay?: number ): void
+registerHandler( handler: infinity.http2.server.handler, path: string, alias: string, expire?: number, maxCacheSize?: number, headers?: infinity.http2.headerArray, limit?: number, period?: number, delay?: number ): void
 ```
 
 Parameters:
@@ -430,30 +431,28 @@ Parameters:
   >The type of handler to register.
 
 - path: `string`
-  >The request path for the client.
+  >The request path the handler is registered for.
 
 - alias: `string`
-  >The path to a local folder or file with contents or defined routines to be served corresponding to the client request.
+  >Only for `custom`, `staticFile` and `spa` handlers. For `custom` handlers: the path of the script file (relative to the folder of the main script) that is executed for each request. For `staticFile` and `spa` handlers: the path of the folder (relative to the folder of the main script) containing the files to be served.
 
 - expire: `number`, optional
-  >The cache expiration time in seconds. After the specified period the file will have to be examined for changes at the next call.
-
+  >Only for `staticFile` and `spa` handlers. The cache expiration time in whole seconds. After the specified period the file will have to be examined for changes at the next call. Default: `0` (files are not cached).
 
 - maxCacheSize: `number`, optional
-  >The cache threshold in bytes. Files with sizes exceeding the specified number will not be cached.
+  >Only for `staticFile` and `spa` handlers. The cache threshold in bytes. Files with sizes exceeding the specified number will not be cached. Default: `0`.
 
 - headers: [`infinity.http2.headerArray`](#infinity.http2.headerArray_interface), optional
-  >The headers to be sent with the response.
+  >Only for `staticFile` and `spa` handlers. Additional headers to be sent with every response of the handler.
 
 - limit: `number`, optional
-  >The maximum number of requests that can be made in the defined period. Used for rate limiting.
-
+  >The maximum number of requests per client IP address that can be made to this handler in the defined period (rate limiting; every handler has its own counters). If the limit is exceeded, the request is answered with status code `429`. Default: `0` (no rate limiting).
 
 - period: `number`, optional
   >The rate limit time period in seconds.
 
 - delay: `number`, optional
-  >The "cool down" period in seconds that a client must wait after hitting the rate limit before making new requests.
+  >The number of seconds the server waits before sending the `429` response to a client that exceeded the rate limit.
 
 
 Example:
@@ -461,7 +460,7 @@ Example:
 ```typescript
 myServer.registerHandler(infinity.http2.server.handler.status, '/status');
 myServer.registerHandler(infinity.http2.server.handler.staticFile, '/', '../web/');
-myServer.registerHandler(infinity.http2.server.handler.staticFile, '/', '../web/', 60.0, 256144);
+myServer.registerHandler(infinity.http2.server.handler.staticFile, '/', '../web/', 60, 256144);
 ```
 
 ---
@@ -490,9 +489,9 @@ Parameters:
   >An array of method definitions. Each method can specify:
   >- `name`: Method name (required)
   >- `params`: Array of parameter definitions with types and validation constraints
-  >- `result`: Return type (can be a built-in type, custom type, or validated type)
-  >- `rest`: REST method mapping
-  >- `httpEnvironment`: If true, provides access to `infinity.http2.request` and `infinity.http2.response`
+  >- `result`: Declared return type (only used for the description generated by the `api` handler, return values are not validated)
+  >- `rest`: REST method mapping (`'get'`, `'getList'`, `'post'`, `'put'` or `'delete'`)
+  >- `httpEnvironment`: If true, provides access to `infinity.http.request` and `infinity.http.response` inside the method
 
 **Parameter Type Validation:**
 
@@ -614,11 +613,11 @@ unregisterTypes( name: string ): void
 
 ### setCertificate() {: #infinity.http2.server.setCertificate_function .doc-function}
 
-Sets the SSL certificate for the current server instance using the corresponding files provided in the function parameters.
+Sets the SSL certificate for the current server instance using the corresponding files provided in the function parameters. Throws an error if the server was created without SSL. Files that do not exist are ignored.
 
 Signature:
 ```typescript
-setCertificate(certFile: string, keyFile: string, rootCertFile?: string, verify?: boolean): void;
+setCertificate( certFile: string, keyFile: string, rootCertFile?: string, verify?: boolean ): void
 ```
 
 Parameters:
@@ -627,13 +626,13 @@ Parameters:
   >The path to the certificate file to be used.
 
 - keyFile: `string`
-  >The path to the the key file to be used.
+  >The path to the key file to be used.
 
 - rootCertFile: `string`, optional
-  >The path to the the root certificate file to be used.
+  >The path to the root certificate file to be used.
 
 - verify: `boolean`, optional
-  >Whether to verify the validity of the certificate.
+  >Whether to verify SSL client certificates. Default: `false`.
 
 
 Example:
@@ -646,7 +645,7 @@ myServer.setCertificate('certFile.crt', 'keyFile.key', 'rootCertFile.crt', true)
 
 ### start() {: #infinity.http2.server.start_function .doc-function}
 
-Starts the server instance with previously specified parameters.
+Starts the server instance with previously specified parameters. Evaluates the [`onMessage`](#infinity.http2.server.onMessage_property) and [`onBinary`](#infinity.http2.server.onBinary_property) properties.
 
 Signature:
 ```typescript
@@ -726,7 +725,7 @@ myServer.unregisterService('system');
 
 ### write() {: #infinity.http2.server.write_function .doc-function}
 
-Sends data to a specific client connection.
+Sends data as JSON text message to a specific WebSocket client connection. Returns whether the data could be sent.
 
 Signature:
 ```typescript
@@ -736,11 +735,11 @@ write( id: string, data: any ): boolean
 Parameters:
 
 - id: `string`
-  >Session id of the client connection.
+  >Id of the client connection (see [`infinity.http2.session.id`](#infinity.http2.session.id_property)).
 
 
 - data: `any`
-  >Data to be sent (can be any object, number, string, etc.).
+  >Data to be sent (can be any object, number, string, etc.). The data is serialized to JSON.
 
 
 
@@ -756,7 +755,7 @@ myServer.write(id, data);
 
 ### writeStream() {: #infinity.http2.server.writeStream_function .doc-function}
 
-Sends data from a stream to a specific client connection.
+Sends data from a stream as binary message to a specific WebSocket client connection. Returns whether the data could be sent.
 
 Signature:
 ```typescript
@@ -766,7 +765,7 @@ writeStream( id: string, stream: infinity.stream ): boolean
 Parameters:
 
 - id: `string`
-  >Session id of the client connection.
+  >Id of the client connection (see [`infinity.http2.session.id`](#infinity.http2.session.id_property)).
 
 
 - stream: [`infinity.stream`](infinity.stream.md)
@@ -786,7 +785,7 @@ myServer.writeStream(id, stream);
 
 ### writeString() {: #infinity.http2.server.writeString_function .doc-function}
 
-Sends a string message to a specific client connection.
+Sends a string as text message to a specific WebSocket client connection. Returns whether the message could be sent.
 
 Signature:
 ```typescript
@@ -796,7 +795,7 @@ writeString( id: string, message: string ): boolean
 Parameters:
 
 - id: `string`
-  >Session id of the client connection.
+  >Id of the client connection (see [`infinity.http2.session.id`](#infinity.http2.session.id_property)).
 
 
 - message: `string`
@@ -818,692 +817,6 @@ myServer.writeString(id, message);
 <div class="doc-heading">Namespaces</div>
 
 ---
-
-
-## infinity.http2.request {: #infinity.http2.request_namespace .doc-namespace}
-
-Read-only properties containing information from the incoming HTTP/2 request.
-
-<div class="doc-toc" markdown="1">
-
-<div class="doc-toc-heading">Properties:</div>
-
-- [contentBoundary](#infinity.http2.request.contentBoundary_property)
-- [contentDisposition](#infinity.http2.request.contentDisposition_property)
-- [contentEncoding](#infinity.http2.request.contentEncoding_property)
-- [contentFilename](#infinity.http2.request.contentFilename_property)
-- [contentLength](#infinity.http2.request.contentLength_property)
-- [contentText](#infinity.http2.request.contentText_property)
-- [contentTransferEncoding](#infinity.http2.request.contentTransferEncoding_property)
-- [contentType](#infinity.http2.request.contentType_property)
-- [cookies](#infinity.http2.request.cookies_property)
-- [destination](#infinity.http2.request.destination_property)
-- [files](#infinity.http2.request.files_property)
-- [gatewayInterface](#infinity.http2.request.gatewayInterface_property)
-- [get](#infinity.http2.request.get_property)
-- [httpAccept](#infinity.http2.request.httpAccept_property)
-- [httpAcceptCharSet](#infinity.http2.request.httpAcceptCharSet_property)
-- [httpAcceptEncoding](#infinity.http2.request.httpAcceptEncoding_property)
-- [httpAcceptLanguage](#infinity.http2.request.httpAcceptLanguage_property)
-- [httpAuthorization](#infinity.http2.request.httpAuthorization_property)
-- [httpConnection](#infinity.http2.request.httpConnection_property)
-- [httpHost](#infinity.http2.request.httpHost_property)
-- [httpIfMatch](#infinity.http2.request.httpIfMatch_property)
-- [httpIfModifiedSince](#infinity.http2.request.httpIfModifiedSince_property)
-- [httpIfNonMatch](#infinity.http2.request.httpIfNonMatch_property)
-- [httpReferer](#infinity.http2.request.httpReferer_property)
-- [httpUserAgent](#infinity.http2.request.httpUserAgent_property)
-- [method](#infinity.http2.request.method_property)
-- [pathInfo](#infinity.http2.request.pathInfo_property)
-- [pathTranslated](#infinity.http2.request.pathTranslated_property)
-- [post](#infinity.http2.request.post_property)
-- [range](#infinity.http2.request.range_property)
-- [remoteAddr](#infinity.http2.request.remoteAddr_property)
-- [remoteHost](#infinity.http2.request.remoteHost_property)
-- [remoteIdent](#infinity.http2.request.remoteIdent_property)
-- [remotePort](#infinity.http2.request.remotePort_property)
-- [remoteUser](#infinity.http2.request.remoteUser_property)
-- [scgi](#infinity.http2.request.scgi_property)
-- [scheme](#infinity.http2.request.scheme_property)
-- [scriptFilename](#infinity.http2.request.scriptFilename_property)
-- [scriptName](#infinity.http2.request.scriptName_property)
-- [serverAddr](#infinity.http2.request.serverAddr_property)
-- [serverAdmin](#infinity.http2.request.serverAdmin_property)
-- [serverName](#infinity.http2.request.serverName_property)
-- [serverPort](#infinity.http2.request.serverPort_property)
-- [serverProtocol](#infinity.http2.request.serverProtocol_property)
-- [serverSignature](#infinity.http2.request.serverSignature_property)
-- [serverSoftware](#infinity.http2.request.serverSoftware_property)
-- [uri](#infinity.http2.request.uri_property)
-
-</div>
-
----
-
-<div class="doc-heading">Properties</div>
-
----
-
-### contentBoundary {: #infinity.http2.request.contentBoundary_property .doc-property}
-
-Type: `string`
-
-Gets the boundary delimiter string.
-
----
-
-### contentDisposition {: #infinity.http2.request.contentDisposition_property .doc-property}
-
-Type: `string`
-
-Gets the `content-disposition` HTTP/2-header value.
-
----
-
-### contentEncoding {: #infinity.http2.request.contentEncoding_property .doc-property}
-
-Type: [`infinity.encoding`](infinity.encoding.md#infinity.encoding_enum)
-
-Gets the `content-encoding` HTTP-header value.
-
----
-
-### contentFilename {: #infinity.http2.request.contentFilename_property .doc-property}
-
-Type: `string`
-
-Gets the filename parameter of the `Content-Disposition` HTTP-header value.
-
----
-
-### contentLength {: #infinity.http2.request.contentLength_property .doc-property}
-
-Type: `number`
-
-Gets the `content-length` HTTP-header value.
-
----
-
-### contentText {: #infinity.http2.request.contentText_property .doc-property}
-
-Type: `string`
-
-Gets the contents of the body of the request.
-
----
-
-### contentTransferEncoding {: #infinity.http2.request.contentTransferEncoding_property .doc-property}
-
-Type: `string`
-
-Gets the `transfer-encoding` HTTP-header value.
-
----
-
-### contentType {: #infinity.http2.request.contentType_property .doc-property}
-
-Type: `string`
-
-Gets or sets the `content-type` HTTP-header value.
-
----
-
-### cookies {: #infinity.http2.request.cookies_property .doc-property}
-
-Type: [`infinity.http2.cookiesArray`](#infinity.http2.cookiesArray_interface)
-
-Gets or sets cookie data.
-
----
-
-### destination {: #infinity.http2.request.destination_property .doc-property}
-
-Type: `string`
-
-Gets the destination of the HTTP request
-
----
-
-### files {: #infinity.http2.request.files_property .doc-property}
-
-Type: [`infinity.http2.filesArray`](#infinity.http2.filesArray_interface)
-
-Gets information about the files sent with the HTTP request.
-
----
-
-### gatewayInterface {: #infinity.http2.request.gatewayInterface_property .doc-property}
-
-Type: `string`
-
-Gets the name and version of the gateway interface (only during SCGI operations).
-
----
-
-### get {: #infinity.http2.request.get_property .doc-property}
-
-Type: [`infinity.http2.valuesArray`](#infinity.http2.valuesArray_interface)
-
-Gets the information out of the GET-part of the HTTP request.
-
----
-
-### httpAccept {: #infinity.http2.request.httpAccept_property .doc-property}
-
-Type: `string`
-
-Gets the `accept` HTTP-header value.
-
----
-
-### httpAcceptCharSet {: #infinity.http2.request.httpAcceptCharSet_property .doc-property}
-
-Type: `string`
-
-Gets the `accept-charset` HTTP-header value.
-
----
-
-### httpAcceptEncoding {: #infinity.http2.request.httpAcceptEncoding_property .doc-property}
-
-Type: `string`
-
-Gets the `accept-encoding` HTTP-header value.
-
----
-
-### httpAcceptLanguage {: #infinity.http2.request.httpAcceptLanguage_property .doc-property}
-
-Type: `string`
-
-Gets the `accept-language` HTTP-header value.
-
----
-
-### httpAuthorization {: #infinity.http2.request.httpAuthorization_property .doc-property}
-
-Type: `string`
-
-Gets the `authorization` HTTP-header value.
-
----
-
-### httpConnection {: #infinity.http2.request.httpConnection_property .doc-property}
-
-Type: `string`
-
-Gets the `connection` HTTP-header value.
-
----
-
-### httpHost {: #infinity.http2.request.httpHost_property .doc-property}
-
-Type: `string`
-
-Gets the `Host` value of the HTTP request.
-
----
-
-### httpIfMatch {: #infinity.http2.request.httpIfMatch_property .doc-property}
-
-Type: `string`
-
-Gets the `if-match` HTTP-header value.
-
----
-
-### httpIfModifiedSince {: #infinity.http2.request.httpIfModifiedSince_property .doc-property}
-
-Type: `number`
-
-Gets the `if-modified-since` HTTP-header value.
-
----
-
-### httpIfNonMatch {: #infinity.http2.request.httpIfNonMatch_property .doc-property}
-
-Type: `string`
-
-Gets the `if-none-match` HTTP-header value.
-
----
-
-### httpReferer {: #infinity.http2.request.httpReferer_property .doc-property}
-
-Type: `string`
-
-Gets the `referer` HTTP-header value.
-
----
-
-### httpUserAgent {: #infinity.http2.request.httpUserAgent_property .doc-property}
-
-Type: `string`
-
-Gets the `user-agent` HTTP-header value.
-
----
-
-### method {: #infinity.http2.request.method_property .doc-property}
-
-Type: `string`
-
-Gets the HTTP request method.
-
----
-
-### pathInfo {: #infinity.http2.request.pathInfo_property .doc-property}
-
-Type: `string`
-
-Reports the value of the path information (if any) of the URL specified in the HTTP request message.
-
----
-
-### pathTranslated {: #infinity.http2.request.pathTranslated_property .doc-property}
-
-Type: `string`
-
-Represents a translation of the `PathInfo` property to a fully qualified path on the Web server.
-
----
-
-### post {: #infinity.http2.request.post_property .doc-property}
-
-Type: [`infinity.http2.valuesArray`](#infinity.http2.valuesArray_interface)
-
-Gets the information out of the POST-part of the HTTP request.
-
----
-
-### range {: #infinity.http2.request.range_property .doc-property}
-
-Type: [`infinity.http2.rangeArray`](#infinity.http2.rangeArray_interface)
-
-Gets the `range` HTTP-header value.
-
----
-
-### remoteAddr {: #infinity.http2.request.remoteAddr_property .doc-property}
-
-Type: `string`
-
-Gets the IP address of the remote machine making this request.
-
----
-
-### remoteHost {: #infinity.http2.request.remoteHost_property .doc-property}
-
-Type: `string`
-
-Gets the hostname of the remote machine making this request (only during SCGI operations).
-
----
-
-### remoteIdent {: #infinity.http2.request.remoteIdent_property .doc-property}
-
-Type: `string`
-
-Gets the remote user name retrieved from the server (only during SCGI operations).
-
----
-
-### remotePort {: #infinity.http2.request.remotePort_property .doc-property}
-
-Type: `number`
-
-Gets the port over which the remote machine communicates.
-
----
-
-### remoteUser {: #infinity.http2.request.remoteUser_property .doc-property}
-
-Type: `string`
-
-Gets the authenticated remote user name (only during SCGI operations).
-
----
-
-### scgi {: #infinity.http2.request.scgi_property .doc-property}
-
-Type: `boolean`
-
-Indicates whether scgi is being used.
-
----
-
-### scheme {: #infinity.http2.request.scheme_property .doc-property}
-
-Type: `string`
-
-Gets the `:scheme:` HTTP-header value.
-
----
-
-### scriptFilename {: #infinity.http2.request.scriptFilename_property .doc-property}
-
-Type: `string`
-
-Gets the filename of the script being executed (only during SCGI operations).
-
----
-
-### scriptName {: #infinity.http2.request.scriptName_property .doc-property}
-
-Type: `string`
-
-Gets the name of the script being executed.
-
----
-
-### serverAddr {: #infinity.http2.request.serverAddr_property .doc-property}
-
-Type: `string`
-
-Gets the local server address.
-
----
-
-### serverAdmin {: #infinity.http2.request.serverAdmin_property .doc-property}
-
-Type: `string`
-
-Gets or sets server administrator information (only during SCGI operations).
-
----
-
-### serverName {: #infinity.http2.request.serverName_property .doc-property}
-
-Type: `string`
-
-Gets the domain name of the local server.
-
----
-
-### serverPort {: #infinity.http2.request.serverPort_property .doc-property}
-
-Type: `number`
-
-Gets the port over which the local server communicates.
-
----
-
-### serverProtocol {: #infinity.http2.request.serverProtocol_property .doc-property}
-
-Type: `string`
-
-Gets the protocol over which the local server communicates.
-
----
-
-### serverSignature {: #infinity.http2.request.serverSignature_property .doc-property}
-
-Type: `string`
-
-Gets the signature of the local server (only during SCGI operations).
-
----
-
-### serverSoftware {: #infinity.http2.request.serverSoftware_property .doc-property}
-
-Type: `string`
-
-Gets the name representing the local server software.
-
----
-
-### uri {: #infinity.http2.request.uri_property .doc-property}
-
-Type: `string`
-
-Gets the URI of the HTTP request.
-
-
-
-
-## infinity.http2.response {: #infinity.http2.response_namespace .doc-namespace}
-
-The properties of the outgoing response from the INFINITY.JS HTTP/2 server. Can be read and set. Undefined, unless used inside the file specified in the "alias" parameter of [registerHandler()](#infinity.http2.server.registerHandler_function).
-
-
-<div class="doc-toc" markdown="1">
-
-<div class="doc-toc-heading">Properties:</div>
-
-- [acceptRanges](#infinity.http2.response.acceptRanges_property)
-- [cacheControl](#infinity.http2.response.cacheControl_property)
-- [code](#infinity.http2.response.code_property)
-- [contentEncoding](#infinity.http2.response.contentEncoding_property)
-- [contentFilename](#infinity.http2.response.contentFilename_property)
-- [contentLanguage](#infinity.http2.response.contentLanguage_property)
-- [contentRange](#infinity.http2.response.contentRange_property)
-- [contentStream](#infinity.http2.response.contentStream_property)
-- [contentText](#infinity.http2.response.contentText_property)
-- [contentType](#infinity.http2.response.contentType_property)
-- [cookies](#infinity.http2.response.cookies_property)
-- [date](#infinity.http2.response.date_property)
-- [encoding](#infinity.http2.response.encoding_property)
-- [etag](#infinity.http2.response.etag_property)
-- [expires](#infinity.http2.response.expires_property)
-- [headers](#infinity.http2.response.headers_property)
-- [ignoreSlowRequest](#infinity.http2.response.ignoreSlowRequest_property)
-- [lastModified](#infinity.http2.response.lastModified_property)
-- [location](#infinity.http2.response.location_property)
-- [pragma](#infinity.http2.response.pragma_property)
-- [proxyAuthenticate](#infinity.http2.response.proxyAuthenticate_property)
-- [refresh](#infinity.http2.response.refresh_property)
-- [server](#infinity.http2.response.server_property)
-- [transferEncoding](#infinity.http2.response.transferEncoding_property)
-- [wwwAuthenticate](#infinity.http2.response.wwwAuthenticate_property)
-
-</div>
-
-
----
-
-<div class="doc-heading">Properties</div>
-
----
-
-### acceptRanges {: #infinity.http2.response.acceptRanges_property .doc-property}
-
-Type: `string`
-
-Gets or sets the `accept-ranges` HTTP-header value.
-
----
-
-### cacheControl {: #infinity.http2.response.cacheControl_property .doc-property}
-
-Type: `string`
-
-Gets or sets the `cache-control` HTTP-header value.
-
----
-
-### code {: #infinity.http2.response.code_property .doc-property}
-
-Type: `number`
-
-Gets or sets the HTTP response code.
-
----
-
-### contentEncoding {: #infinity.http2.response.contentEncoding_property .doc-property}
-
-Type: `string`
-
-Gets or sets the `content-encoding` HTTP-header value.
-
----
-
-### contentFilename {: #infinity.http2.response.contentFilename_property .doc-property}
-
-Type: `string`
-
-Gets or sets the filename parameter of the `content-disposition` HTTP-header value.
-
----
-
-### contentLanguage {: #infinity.http2.response.contentLanguage_property .doc-property}
-
-Type: `string`
-
-Gets or sets the `content-language` HTTP-header value.
-
----
-
-### contentRange {: #infinity.http2.response.contentRange_property .doc-property}
-
-Type: `string`
-
-Gets or sets the `content-range` HTTP-header value.
-
----
-
-### contentStream {: #infinity.http2.response.contentStream_property .doc-property}
-
-Type: [`infinity.stream`](infinity.stream.md)
-
-Gets or sets the contents of the body of the response using a [infinity.stream](infinity.stream.md).
-
----
-
-### contentText {: #infinity.http2.response.contentText_property .doc-property}
-
-Type: `string`
-
-Gets or sets the contents of the body of the response.
-
----
-
-### contentType {: #infinity.http2.response.contentType_property .doc-property}
-
-Type: `string`
-
-Gets or sets the `content-type` HTTP-header value.
-
----
-
-### cookies {: #infinity.http2.response.cookies_property .doc-property}
-
-Type: [`infinity.http2.cookiesArray`](#infinity.http2.cookiesArray_interface)
-
-Gets or sets cookie data.
-
----
-
-### date {: #infinity.http2.response.date_property .doc-property}
-
-Type: `number`
-
-Gets or sets the `date` HTTP-header value.
-
----
-
-### encoding {: #infinity.http2.response.encoding_property .doc-property}
-
-Type: `infinity.encoding`
-
-Gets or sets the encoding of the HTTP response.
-
----
-
-### etag {: #infinity.http2.response.etag_property .doc-property}
-
-Type: `string`
-
-Gets or sets the `etag` HTTP-header value.
-
----
-
-### expires {: #infinity.http2.response.expires_property .doc-property}
-
-Type: `number`
-
-Gets or sets the `expires` HTTP-header value.
-
----
-
-### headers {: #infinity.http2.response.headers_property .doc-property}
-
-Type: [`infinity.http2.valuesArray`](#infinity.http2.valuesArray_interface)
-
-Gets or sets additional headers inside a [valuesArray](#infinity.http2.valuesArray_interface).
-
----
-
-### ignoreSlowRequest {: #infinity.http2.response.ignoreSlowRequest_property .doc-property}
-
-Type: `boolean`
-
-Gets or sets the setting for not logging the request if it takes longer than the slowRequestTime setting, set during the server instance creation.
-
----
-
-### lastModified {: #infinity.http2.response.lastModified_property .doc-property}
-
-Type: `number`
-
-Gets or sets the `last-modified` HTTP-header value.
-
----
-
-### location {: #infinity.http2.response.location_property .doc-property}
-
-Type: `string`
-
-Gets or sets the `location` HTTP-header value.
-
----
-
-### pragma {: #infinity.http2.response.pragma_property .doc-property}
-
-Type: `string`
-
-Gets or sets the `pragma` HTTP-header value.
-
----
-
-### proxyAuthenticate {: #infinity.http2.response.proxyAuthenticate_property .doc-property}
-
-Type: `string`
-
-Gets or sets the `proxy-authenticate` HTTP-header value.
-
----
-
-### refresh {: #infinity.http2.response.refresh_property .doc-property}
-
-Type: `string`
-
-Gets or sets the undocumented `refresh` HTTP-header value.
-
----
-
-### server {: #infinity.http2.response.server_property .doc-property}
-
-Type: `string`
-
-Gets or sets the `server` HTTP-header value.
-
----
-
-### transferEncoding {: #infinity.http2.response.transferEncoding_property .doc-property}
-
-Type: `string`
-
-Gets or sets the `transfer-encoding` HTTP-header value.
-
----
-
-### wwwAuthenticate {: #infinity.http2.response.wwwAuthenticate_property .doc-property}
-
-Type: `string`
-
-Gets or sets the `WWW-Authenticate` HTTP-header value.
-
-
 
 
 ## infinity.http2.server {: #infinity.http2.server_namespace .doc-namespace}
@@ -1530,32 +843,25 @@ Gets or sets the `WWW-Authenticate` HTTP-header value.
 Values:
 
 - custom: `0`
-  >A custom handler to be defined in a file, specified in the third function parameter of [registerHandler()](#infinity.http2.server.registerHandler_function).
+  >A custom handler: the script file specified in the third function parameter (`alias`) of [registerHandler()](#infinity.http2.server.registerHandler_function) is executed for each request. Inside the script, [`infinity.http.request`](infinity.http.md#infinity.http.request_namespace) and [`infinity.http.response`](infinity.http.md#infinity.http.response_namespace) are available.
 
 - staticFile: `1`
-  >A handler for serving static file content. Prefers showing the index.html file.
-
+  >A handler for serving static file content from the folder specified in the `alias` parameter. For requests to a folder, the `index.html` file of the folder is served.
 
 - jsonRpc: `2`
-  >A handler for requests according to the JSON-RPC protocol.
+  >A handler for requests according to the JSON-RPC protocol (calls methods of the registered services).
 
 - rest: `3`
-  >A handler for REST-requests.
+  >A handler for REST-requests (calls methods of the registered services according to their `rest` mapping).
 
 - api: `4`
-  >A handler for requests to an API.
+  >A handler that returns a JSON-WSP description of all registered services and methods (`GET` requests).
 
-- webDav: `5`
-  >A handler for requests according to the WebDAV protocol (not implemented yet).
+- status: `5`
+  >A handler for server-status requests, returning server and resource usage information as JSON.
 
-- cardDav: `6`
-  >A handler for requests according to the CardDAV protocol (not implemented yet).
-
-- calDav: `7`
-  >A handler for requests according to the CalDAV protocol (not implemented yet).
-
-- status: `8`
-  >A handler for server-status requests, showing server and resource usage information.
+- spa: `6`
+  >A handler for single page applications: like `staticFile`, but requests for files that do not exist are answered with the `index.html` (or `index.htm`) file of the `alias` folder.
 
 Example:
 
@@ -1573,7 +879,7 @@ let handler = infinity.http2.server.handler.custom;
 Values:
 
 - all: `0`
-  >Allows the usage of all available protocols.
+  >No specific TLS version is set (default).
 
 - tls1_0: `1`
   >Specifies the usage of TLS 1.0.
@@ -1600,7 +906,7 @@ let protocol = infinity.http2.server.protocol.tls1_2;
 
 ## infinity.http2.session {: #infinity.http2.session_namespace .doc-namespace}
 
-The `infinity.http2.session` object will be available in the handler scripts run by the `infinity.http2.server`. The properties will be filled depending on the handler and some of the properties are used to provide results of the handler to be returned back to the client.
+The `infinity.http2.session` object is available in the scripts set in the [`onMessage`](#infinity.http2.server.onMessage_property) and [`onBinary`](#infinity.http2.server.onBinary_property) properties of the `infinity.http2.server`. It provides information about the WebSocket connection that sent the message and functions to send data back to it. Each message is processed in a new script runtime.
 
 <div class="doc-toc" markdown="1">
 
@@ -1633,7 +939,7 @@ The `infinity.http2.session` object will be available in the handler scripts run
 
 ### disconnect() {: #infinity.http2.session.disconnect_function .doc-function}
 
-Disconnects the current connection.
+Disconnects the current WebSocket connection.
 
 Signature:
 ```
@@ -1651,7 +957,7 @@ infinity.http2.session.disconnect();
 
 ### subscribe() {: #infinity.http2.session.subscribe_function .doc-function}
 
-Subscribes this instance to a specific channel. The channel name can be chosen arbitrarily and the server can use the [`broadcast()`](#infinity.http2.server.broadcast_function) methods to send data to all instances that are subscribed to a specific channel.
+Subscribes the current connection to a specific channel. The channel name can be chosen arbitrarily and the server can use the [`broadcast()`](#infinity.http2.server.broadcast_function), [`broadcastString()`](#infinity.http2.server.broadcastString_function) and [`broadcastStream()`](#infinity.http2.server.broadcastStream_function) methods to send data to all connections that are subscribed to a specific channel.
 
 Signature:
 ```
@@ -1675,7 +981,7 @@ infinity.http2.session.subscribe(channel);
 
 ### subscribed() {: #infinity.http2.session.subscribed_function .doc-function}
 
-Checks whether this instance has been subscribed to a specific channel.
+Checks whether the current connection has been subscribed to a specific channel.
 
 Signature:
 ```
@@ -1701,7 +1007,7 @@ if ( infinity.http2.session.subscribed(channel) ) {}
 
 ### unsubscribe() {: #infinity.http2.session.unsubscribe_function .doc-function}
 
-Unsubscribes this instance from a specific channel.
+Unsubscribes the current connection from a specific channel.
 
 Signature:
 ```
@@ -1725,39 +1031,34 @@ infinity.http2.session.unsubscribe(channel);
 
 ### write() {: #infinity.http2.session.write_function .doc-function}
 
-Sends data to a specific connection.
+Sends data as JSON text message to the current connection.
 
 Signature:
 ```
-write( data: any ): boolean
+write( data: any ): void
 ```
 
 Parameters:
 
 - data: `any`
-  >Data to be sent (can be any object, number, string, etc.).
+  >Data to be sent (can be any object, number, string, etc.). The data is serialized to JSON.
 
-
-Return type: `boolean`
 
 Example:
 
 ```typescript
-infinity.loadModule('infinity.http2');
-if ( infinity.http2.session.write(data) ) {
-  //...
-}
+infinity.http2.session.write({status: 'ok'});
 ```
 
 ---
 
 ### writeStream() {: #infinity.http2.session.writeStream_function .doc-function}
 
-Sends data from a stream to a specific connection.
+Sends data from a stream as binary message to the current connection.
 
 Signature:
 ```
-writeStream( stream: infinity.stream ): boolean
+writeStream( stream: infinity.stream ): void
 ```
 
 Parameters:
@@ -1766,26 +1067,21 @@ Parameters:
   >A stream from which to read and send data.
 
 
-Return type: `boolean`
-
 Example:
 
 ```typescript
-infinity.loadModule('infinity.http2');
-if ( infinity.http2.session.writeStream(stream) ) {
-  //...
-}
+infinity.http2.session.writeStream(stream);
 ```
 
 ---
 
 ### writeString() {: #infinity.http2.session.writeString_function .doc-function}
 
-Sends a string message to a specific connection.
+Sends a string as text message to the current connection.
 
 Signature:
 ```
-writeString( message: string ): boolean
+writeString( message: string ): void
 ```
 
 Parameters:
@@ -1794,15 +1090,10 @@ Parameters:
   >Message to send.
 
 
-Return type: `boolean`
-
 Example:
 
 ```typescript
-infinity.loadModule('infinity.http2');
-if ( infinity.http2.session.writeString(message) ) {
-  //...
-}
+infinity.http2.session.writeString('Echo: ' + infinity.http2.session.message);
 ```
 
 
@@ -1817,7 +1108,7 @@ if ( infinity.http2.session.writeString(message) ) {
 
 Type: `string`
 
-In the [`onBinary`](#infinity.http2.server.onBinary_property) request handler, this property will contain the absolute path to the file containing the binary data sent by the client.
+Only in the [`onBinary`](#infinity.http2.server.onBinary_property) script: the path to a temporary file containing the binary data sent by the client. The file is deleted after the script has finished.
 
 ---
 
@@ -1825,7 +1116,7 @@ In the [`onBinary`](#infinity.http2.server.onBinary_property) request handler, t
 
 Type: `string`
 
-The session id. This will remain constant throughout a single session and will turn invalid on disconnect.
+The id of the WebSocket connection. It remains constant as long as the connection exists and can be used with the server methods [write()](#infinity.http2.server.write_function), [writeString()](#infinity.http2.server.writeString_function) and [writeStream()](#infinity.http2.server.writeStream_function) and the `exclude`/`include` parameters of the broadcast methods.
 
 ---
 
@@ -1841,7 +1132,7 @@ The IP address from which the client connected.
 
 Type: `string`
 
-In the [`onBinary`](#infinity.http2.server.onBinary_property) and [`onMessage`](#infinity.http2.server.onMessage_property) request handlers, this property will contain the data sent by the client.
+Only in the [`onMessage`](#infinity.http2.server.onMessage_property) script: the text message sent by the client.
 
 ---
 
@@ -1865,51 +1156,11 @@ The port used by the connection with the client.
 
 ---
 
-## cookiesArray {: #infinity.http2.cookiesArray_interface .doc-interface}
-
-Extends: `Array<{name: string, value: string, expires: number, path: string, domain: string}>`
-
-An array containing objects with cookie data inside its properties.
-
-### Properties:
-- #### name
-  >Type: `string`. The name of a cookie field.
-- #### value
-  >Type: `string`. The value of a cookie field.
-- #### expires
-  >Type: `number`. The expiration date for the cookie.
-- #### path
-  >Type: `string`. The storage path for the cookie.
-- #### domain
-  >Type: `string`. The domain the cookie is set from.
-
----
-
-## filesArray {: #infinity.http2.filesArray_interface .doc-interface}
-
-Extends: `Array<{controlName: string, fileName: string, tempFilename: string, size: number, contentType: string}>`
-
-An array containing objects with data inside its properties.
-
-### Properties:
-- #### controlName
-  >Type: `string`. The name of the used HTML form control.
-- #### fileName
-  >Type: `string`. The name of the file.
-- #### tempFilename
-  >Type: `string`. The temporary filename, the file is available under. Is only set during the actual request.
-- #### size
-  >Type: `number`. The size of the file.
-- #### contentType
-  >Type: `string`. The MIME-Type of the file.
-
----
-
 ## headerArray {: #infinity.http2.headerArray_interface .doc-interface}
 
 Extends: `Array<{name: string, value: string}>`
 
-An array containing objects with data inside its properties.
+An array of HTTP-header names and values.
 
 ### Properties:
 - #### name
@@ -1929,50 +1180,13 @@ An array containing objects with data inside its properties.
 - #### name
   >Type: `string`. The name of the function.
 - #### params
-  >Type: `Array<string>`, optional. The function parameters.
+  >Type: `Array<string>`, optional. The function parameters in the format `'name: type'` or `'name?: type'` (optional parameter), see [infinity.http.server.registerService()](infinity.http.md#infinity.http.server.registerService_function).
 - #### result
-  >Type: `any`, optional. The return type of the function result.
+  >Type: `any`, optional. The declared return type of the function result (only used for the description of the `api` handler, not validated).
 - #### rest
-  >Type: `string`, optional. The implied REST method for the function call.
+  >Type: `string`, optional. The REST verb the function is mapped to: `'get'`, `'getList'`, `'post'`, `'put'` or `'delete'`.
 - #### httpEnvironment
-  >Type: `boolean`, optional.  If set to true, the [`infinity.http2.request`](#infinity.http2.request_namespace) values will be provided.
-
-
----
-
-## rangeArray {: #infinity.http2.rangeArray_interface .doc-interface}
-
-Extends: `Array<{firstOffset: number, lastOffset: number}>`
-
-An array containing objects with data inside its properties.
-
-### Properties:
-- #### firstOffset
-  >Type: `number`. The start offset.
-- #### lastOffset
-  >Type: `number`, optional. The end offset.
-
----
-
-## stringArray {: #infinity.http2.stringArray_interface .doc-interface}
-
-Extends: `Array<string>`
-
-An array of strings.
-
----
-
-## valuesArray {: #infinity.http2.valuesArray_interface .doc-interface}
-
-Extends: `Array<{name: string, value: string}>`
-
-An array containing objects with data inside its properties.
-
-### Properties:
-- #### name
-  >Type: `string`. The field name.
-- #### value
-  >Type: `string`. The field value.
+  >Type: `boolean`, optional.  If set to true, [`infinity.http.request`](infinity.http.md#infinity.http.request_namespace) and [`infinity.http.response`](infinity.http.md#infinity.http.response_namespace) are available inside the function.
 
 
 

@@ -83,6 +83,7 @@ For detailed thread pool architecture and configuration guidelines, see [HTTP Se
 
 <div class="doc-toc-heading">Interfaces:</div>
 
+- [headerArray](#infinity.scgi.headerArray_interface)
 - [methodArray](#infinity.scgi.methodArray_interface)
 
 </div>
@@ -95,7 +96,9 @@ For detailed thread pool architecture and configuration guidelines, see [HTTP Se
 
 ## server {: #infinity.scgi.server_class .doc-class}
 
-The class for operations with SCGI servers in INFINITY.JS.
+The class for operations with SCGI servers in INFINITY.JS. The handlers work like the handlers of [infinity.http.server](infinity.http.md#infinity.http.server_class). Scripts of `custom` handlers and service methods registered with `httpEnvironment: true` access the request and response data via [`infinity.http.request`](infinity.http.md#infinity.http.request_namespace) (with [`scgi`](infinity.http.md#infinity.http.request.scgi_property) set to `true` and the additional SCGI properties like `remoteHost` or `scriptFilename`) and [`infinity.http.response`](infinity.http.md#infinity.http.response_namespace).
+
+The server instance has no `free()` method; it is released when the object is garbage collected.
 
 <div class="doc-toc" markdown="1">
 
@@ -122,7 +125,7 @@ infinity.loadModule('infinity.scgi');
 
 let myScgi = new infinity.scgi.server(false, false, false, 9000);
 myScgi.registerHandler(infinity.scgi.server.handler.staticFile, '/', '../web/');
-scgi.registerHandler(infinity.scgi.server.handler.jsonRpc, '/v1/jsonrpc');
+myScgi.registerHandler(infinity.scgi.server.handler.jsonRpc, '/v1/jsonrpc');
 
 myScgi.registerService('system', 'system', 'system.js', [
   {name: 'shutdown'},
@@ -181,32 +184,31 @@ constructor( allowCrossOrigin?: boolean, compress?: boolean, accessLog?: boolean
 Parameters:
 
 - allowCrossOrigin: `boolean`, optional
-  >For allowing cross-origin-requests.
+  >For allowing cross-origin-requests (CORS headers). Default: `false`.
 
 - compress: `boolean`, optional
-  >For turning compression on or off.
+  >For turning compression of responses on or off. Default: `false`.
 
 - accessLog: `boolean`, optional
-  >For turning on or off the logging of all access events.
+  >For turning on or off the logging of all requests to the console/log file. Default: `false`.
 
 - port: `number`, optional
-  >Specifies the port to listen on.
+  >Specifies the port to listen on. Default: `4000`.
 
 - maxConnections: `number`, optional
-  >Specifies the number of simultaneous connections.
+  >Specifies the maximum number of simultaneous connections. Default: `0` (unlimited).
 
 - poolSize: `number`, optional
-  >Specifies the number of worker threads to be held ready.
+  >Specifies the number of worker threads to be held ready. Default: `0` (no thread pool, a new thread is created for each connection).
 
 - maxContentLength: `number`, optional
-  >Specifies the maximum number of bytes (content-length header) that the server accepts in http requests.
+  >Specifies the maximum number of bytes (content-length header) that the server accepts in requests. Default: `104857600` (100 MB).
 
 - slowRequestTime: `number`, optional
-  >Specifies how many seconds the processing of a request is allowed to take without being logged as "slow". Accepts decimals with `.` as well.
-
+  >Specifies how many seconds the processing of a request is allowed to take without being logged as "slow". Accepts decimals with `.` as well. Default: `0` (slow requests are not logged).
 
 - maxRateCounter: `number`, optional
-  >The maximum number of requests that a client can make in a specific time frame for rate limiting.
+  >The maximum number of rate counters (one per handler and client IP address) tracked for rate limiting (see the `limit`, `period` and `delay` parameters of [registerHandler()](#infinity.scgi.server.registerHandler_function)). If more addresses are tracked, all rate counters are reset. Default: `0` (unlimited).
 
 
 Example:
@@ -220,7 +222,7 @@ let myScgi = new infinity.scgi.server(false, false, false, 9000);
 
 ### registerHandler() {: #infinity.scgi.server.registerHandler_function3 .doc-function}
 
-Registers a handler for processing client requests on the SCGI server, with optional rate limiting.
+Registers a `jsonRpc`, `rest`, `api` or `status` handler for processing client requests on the SCGI server, with optional rate limiting.
 
 Signature:
 ```typescript
@@ -236,13 +238,13 @@ Parameters:
   >The URL path on which this handler will be activated.
 
 - limit: `number`, optional
-  >The maximum number of requests a client can make on this path within the specified time period.
+  >The maximum number of requests per client IP address on this path within the specified time period. If the limit is exceeded, the request is answered with status code `429`. Default: `0` (no rate limiting).
 
 - period: `number`, optional
   >The time frame in seconds for the rate limit.
 
 - delay: `number`, optional
-  >The time frame in seconds for the rate limit.
+  >The number of seconds the server waits before sending the `429` response to a client that exceeded the rate limit.
 
 
 Example:
@@ -255,7 +257,7 @@ myScgi.registerHandler(infinity.scgi.server.handler.rest, '/api', 100, 3600, 300
 
 ### registerHandler() {: #infinity.scgi.server.registerHandler_function .doc-function}
 
-Registers a handler for processing client requests on the SCGI server, linking them to local resources and optionally setting rate limits.
+Registers a `custom` handler for processing client requests on the SCGI server: the given script file is executed for each request. Optionally sets rate limits.
 
 Signature:
 ```typescript
@@ -265,69 +267,69 @@ registerHandler( handler: infinity.scgi.server.handler, path: string, alias: str
 Parameters:
 
 - handler: [`infinity.scgi.server.handler`](#infinity.scgi.server.handler_enum)
-  >The type of handler to be registered.
+  >The type of handler to be registered (`custom`).
 
 - path: `string`
   >The URL path on which the handler will be activated.
 
 - alias: `string`
-  >A local path or alias pointing to the resources (such as a folder or file) that the handler will use to serve content or execute routines in response to client requests.
+  >The path of the script file (relative to the folder of the main script) that is executed for each request.
 
 - limit: `number`, optional
-  >The maximum number of requests a client can make on this path within the specified time period.
+  >The maximum number of requests per client IP address on this path within the specified time period. If the limit is exceeded, the request is answered with status code `429`. Default: `0` (no rate limiting).
 
 - period: `number`, optional
   >The time frame in seconds for the rate limit.
 
 - delay: `number`, optional
-  >The time frame in seconds for the rate limit.
+  >The number of seconds the server waits before sending the `429` response to a client that exceeded the rate limit.
 
 
 Example:
 
 ```typescript
-myScgi.registerHandler(infinity.scgi.server.handler.jsonRpc, '/v1/jsonrpc');
+myScgi.registerHandler(infinity.scgi.server.handler.custom, '/custom', '/custom.js');
 ```
 
 ---
 
 ### registerHandler() {: #infinity.scgi.server.registerHandler_function2 .doc-function}
 
-Registers a handler for client requests, invoking local resources, including caching functionality.
+Registers a `staticFile` or `spa` handler for client requests, serving files from a local folder, including caching functionality.
 
 Signature:
 ```typescript
-registerHandler( handler: infinity.scgi.server.handler, path: string, alias: string, expire: number, maxCacheSize: number ): void
+registerHandler( handler: infinity.scgi.server.handler, path: string, alias: string, expire?: number, maxCacheSize?: number, headers?: infinity.scgi.headerArray, limit?: number, period?: number, delay?: number ): void
 ```
 
 Parameters:
 
 - handler: [`infinity.scgi.server.handler`](#infinity.scgi.server.handler_enum)
-  >The type of handler to register.
+  >The type of handler to register (`staticFile` or `spa`).
 
 - path: `string`
   >The request path for the client.
 
 - alias: `string`
-  >The path to a local folder or file with contents or defined routines to be served corresponding to the client request.
+  >The path of the folder (relative to the folder of the main script) containing the files to be served.
 
 - expire: `number`, optional
-  >Cache expiration time in seconds. After the specified period the file will have to be examined for changes at the next call.
+  >Cache expiration time in whole seconds. After the specified period the file will have to be examined for changes at the next call. Default: `0` (files are not cached).
 
 - maxCacheSize: `number`, optional
-  >The cache threshold in bytes. Files with sizes exceeding the specified number will not be cached.
+  >The cache threshold in bytes. Files with sizes exceeding the specified number will not be cached. Default: `0`.
 
-- headers: [`infinity.http.headerArray`](#infinity.http.headerArray_interface)
-  >The headers to be sent with the response.
+- headers: [`infinity.scgi.headerArray`](#infinity.scgi.headerArray_interface), optional
+  >Additional headers to be sent with every response of the handler.
 
 - limit: `number`, optional
-  >The maximum number of requests that can be made in the defined period. Used for rate limiting.
+  >The maximum number of requests per client IP address that can be made in the defined period (rate limiting). If the limit is exceeded, the request is answered with status code `429`. Default: `0` (no rate limiting).
 
 - period: `number`, optional
   >The rate limit time period in seconds.
 
 - delay: `number`, optional
-  >The "cool down" period in seconds that a client must wait after hitting the rate limit before making new requests.
+  >The number of seconds the server waits before sending the `429` response to a client that exceeded the rate limit.
 
 
 Example:
@@ -362,9 +364,9 @@ Parameters:
   >An array of method definitions. Each method can specify:
   >- `name`: Method name (required)
   >- `params`: Array of parameter definitions with types and validation constraints
-  >- `result`: Return type (can be a built-in type, custom type, or validated type)
-  >- `rest`: REST method mapping
-  >- `httpEnvironment`: If true, provides access to SCGI request/response environment
+  >- `result`: Declared return type (only used for the description generated by the `api` handler, return values are not validated)
+  >- `rest`: REST method mapping (`'get'`, `'getList'`, `'post'`, `'put'` or `'delete'`)
+  >- `httpEnvironment`: If true, provides access to `infinity.http.request` and `infinity.http.response` inside the method
 
 **Parameter Type Validation:**
 
@@ -568,31 +570,25 @@ myScgi.unregisterService('system');
 Values:
 
 - custom: `0`
-  >A custom handler to be defined in a file, specified in the third function parameter of [registerHandler()](#infinity.scgi.server.registerHandler_function).
+  >A custom handler: the script file specified in the third function parameter (`alias`) of [registerHandler()](#infinity.scgi.server.registerHandler_function) is executed for each request.
 
 - staticFile: `1`
-  >A handler for serving static file content. Prefers showing the index.html file.
+  >A handler for serving static file content from the folder specified in the `alias` parameter. For requests to a folder, the `index.html` file of the folder is served.
 
 - jsonRpc: `2`
-  >A handler for requests according to the JSON-RPC protocol.
+  >A handler for requests according to the JSON-RPC protocol (calls methods of the registered services).
 
 - rest: `3`
-  >A handler for REST-requests.
+  >A handler for REST-requests (calls methods of the registered services according to their `rest` mapping).
 
 - api: `4`
-  >A handler for requests to an API.
+  >A handler that returns a JSON-WSP description of all registered services and methods (`GET` requests).
 
-- webDav: `5`
-  >A handler for requests according to the WebDAV protocol.
+- status: `5`
+  >A handler for server-status requests, returning server and resource usage information as JSON.
 
-- cardDav: `6`
-  >A handler for requests according to the CardDAV protocol.
-
-- calDav: `7`
-  >A handler for requests according to the CalDAV protocol.
-
-- status: `8`
-  >A handler for status requests.
+- spa: `6`
+  >A handler for single page applications: like `staticFile`, but requests for files that do not exist are answered with the `index.html` (or `index.htm`) file of the `alias` folder.
 
 Example:
 
@@ -611,11 +607,11 @@ let handler = infinity.scgi.server.handler.custom;
 
 ---
 
-## headerArray {: #infinity.http.headerArray_interface .doc-interface}
+## headerArray {: #infinity.scgi.headerArray_interface .doc-interface}
 
-Extends: ` Array<{name: string, value: string}>{}`
+Extends: `Array<{name: string, value: string}>`
 
-An array of objects containing name-value string pairs.
+An array of objects containing name-value string pairs (HTTP-header names and values).
 
 ---
 
@@ -629,13 +625,13 @@ An array containing objects with data inside its properties.
 - #### name
   >Type: `string`. The name of the function.
 - #### params
-  >Type: `Array<string>`, optional. The function parameters.
+  >Type: `Array<string>`, optional. The function parameters in the format `'name: type'` or `'name?: type'` (optional parameter), see [infinity.http.server.registerService()](infinity.http.md#infinity.http.server.registerService_function).
 - #### result
-  >Type: `any`, optional. The return type of the function result.
+  >Type: `any`, optional. The declared return type of the function result (only used for the description of the `api` handler, not validated).
 - #### rest
-  >Type: `string`, optional. The implied REST method for the function call.
+  >Type: `string`, optional. The REST verb the function is mapped to: `'get'`, `'getList'`, `'post'`, `'put'` or `'delete'`.
 - #### httpEnvironment
-  >Type: `boolean`, optional.  If set to true, the [`infinity.http.request`](#infinity.http.request_namespace) values will be provided.
+  >Type: `boolean`, optional.  If set to true, [`infinity.http.request`](infinity.http.md#infinity.http.request_namespace) and [`infinity.http.response`](infinity.http.md#infinity.http.response_namespace) are available inside the function.
 
 
 

@@ -14,6 +14,8 @@ Module: `infinity.encoding`
 </div>
 
 
+Example:
+
 ```typescript
 infinity.loadModule('infinity.encoding');
 
@@ -34,7 +36,7 @@ console.debug(decodedData);
 
 ## decode() {: #infinity.hex.decode_function .doc-function}
 
-Attempts to decode the given string from hex-encoding and returns the results.
+Decodes the given hexadecimal string (upper- or lowercase, two hex digits per byte, no separators) to bytes and returns them as a string, decoded with the given encoding. The input is not validated: a trailing single digit is ignored, and conversion stops at the first invalid character (the remaining bytes are zero). Returns an empty string if `value` is empty.
 
 Signature:
 ```
@@ -46,8 +48,8 @@ Parameters:
 - value: `string`
   >The string to decode.
 
-- encoding: [`infinity.encoding`](infinity.encoding.md#enums) enums), optional
-  >The target encoding (one of the [infinity.encoding](infinity.encoding.md#enums) enums).
+- encoding: [`infinity.encoding`](infinity.encoding.md#infinity.encoding_enum), optional
+  >The encoding of the decoded bytes. If omitted, the bytes are decoded as UTF-8, or as Windows-1252 if they are not valid UTF-8.
 
 
 Return type: `string`
@@ -56,14 +58,14 @@ Example:
 
 ```typescript
 infinity.loadModule('infinity.encoding');
-let decodedData = infinity.hex.decode(encodedData)
+let decodedData = infinity.hex.decode(encodedData);
 ```
 
 ---
 
 ## encode() {: #infinity.hex.encode_function .doc-function}
 
-Converts the given string to corresponding hexadecimal codes and returns the results.
+Converts the given string to bytes using the given encoding and returns them as uppercase hexadecimal codes (two characters per byte). Returns an empty string if `value` is empty.
 
 Signature:
 ```
@@ -75,8 +77,8 @@ Parameters:
 - value: `string`
   >The string to encode.
 
-- encoding: [`infinity.encoding`](infinity.encoding.md#enums) enums), optional
-  >Source encoding (one of the [infinity.encoding](infinity.encoding.md#enums) enums).
+- encoding: [`infinity.encoding`](infinity.encoding.md#infinity.encoding_enum), optional
+  >The encoding used to convert the string to bytes. Defaults to `infinity.encoding.utf8`.
 
 
 Return type: `string`

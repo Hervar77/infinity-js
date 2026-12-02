@@ -13,37 +13,43 @@ We'll show you how to set up your development environment and get started using 
 
 ## Setup INFINITY.JS
 
-To get started, you first need to unpack the INFINITY.JS runtime into a folder of your choice. In this tutorial, we will unpack it and put it into a folder called "infinity". Inside that folder there is a `bin` folder, containing the runtime executables for all supported platforms and a `resources` folder with platform-independent support files. While you can put your own project files anywhere you want, we will put them inside the `bin` folder, next to the platform binaries folders. In our example, we will call the project "example-1":
+To get started, you first need to download the INFINITY.JS release archive `infinity.zip` from the [GitHub releases page](https://github.com/Hervar77/infinity-js/releases/latest) and unpack it into a folder of your choice. In this tutorial, we will unpack it and put it into a folder called "infinity". Inside that folder there is a `bin` folder, containing the runtime executables for the supported platforms (`win-x64` for Windows x64 and `linux-x64` for Linux x64), the `examples` folder and a `resources` folder with platform-independent support files (e.g. the type definitions `infinity.d.ts`). While you can put your own project files anywhere you want, we will put them inside the `bin` folder, next to the platform binaries folders, so that the runtime and the Visual Studio Code extension find each other automatically. In our example, we will call the project "example-1":
 
 ```
 + infinity
   + bin
+    + linux-x64
     + resources
+    + win-x64
     + example-1
+  + redist
+  + tools
 ```
 
-> Hint: If you're on the Microsoft Windows operating system, then you need to install the VC-Redist package in the `infinity/redist` folder (there's one for 32-bit and one for 64-bit systems).
+> Hint: If you're on the Microsoft Windows operating system, then you need to install the Visual C++ Redistributable package `vc_redist.x64.exe` from the `infinity/redist` folder.
+
+> Hint: On Linux, make sure that the runtime is executable: `chmod +x bin/linux-x64/infinity`
 
 
 ### INFINITY.JS Config File
 
-There's one important file you need to know about: in the same folder as the infinity executable of your platform, there is an `infinity.ini` file. This is the configuration file for the INFINITY.JS runtime. It contains some settings that control the runtime, like script pool size and log files.
+There's one important file you need to know about: in the same folder as the infinity executable of your platform, there is an `infinity.ini` file. This is the configuration file for the INFINITY.JS runtime. It contains the settings for the log file (`[LogFile]`), the MIME types (`[MimeTypes]`) and the optional crash reporting (`[Sentry]`, off by default).
 
-> Note: If it is missing, then you can create it by copying the `infinity.default.ini` file to `infinity.ini`, or you can run the infinity executable once (`infinity` or `infinity.exe`) - it will then create the config file.
+> Note: If it is missing, then you can create it by copying the `infinity.default.ini` file to `infinity.ini`. If you just run the infinity executable without an `infinity.ini`, then it will create one that only contains the `[LogFile]` settings.
 
-Since we'll be using the console log output in our tutorials, you need to edit the infinity.ini file and change the line
+All `console` output is written through the log mechanism, so the log level also controls what you see on the console. The levels are `0` (all messages, including `console.log()`), `1` (`console.info()` and `console.debug()`), `2` (`console.warn()`) and `3` (`console.error()` only). Since we'll be using the console log output in our tutorials, you need to edit the infinity.ini file and change the line
 
 ```
 MinLogLevel=1
 ```
 
-to a log level that will not only show errors and warnings, but also info level output:
+to a log level that will show all output, including `console.log()`:
 
 ```
 MinLogLevel=0
 ```
 
-Also make sure that you include the `[MimeTypes]` section from the `infinity.default.ini` file in your `infinity.ini`. Otherwise the mime type detection functions in the `infinity.mimeType` module won't work.
+Also make sure that you include the `[MimeTypes]` section from the `infinity.default.ini` file in your `infinity.ini`. The runtime has no built-in MIME type list - without this section, the mime type detection functions in the `infinity.mimeType` module return `application/octet-stream` for every file extension.
 
 ---
 
@@ -65,7 +71,7 @@ Once you've installed npm, open a command shell and install the typescript packa
 npm install -g typescript
 ```
 
-The `-g` parameter tells npm to install typescript globally on your computer, instead of just installing it into the current folder (the current folder of your command shell). You might need to run the command with administrator privileges (sudo on Linux and Mac OS, an Administrator PowerShell on Windows).
+The `-g` parameter tells npm to install typescript globally on your computer, instead of just installing it into the current folder (the current folder of your command shell). You might need to run the command with administrator privileges (sudo on Linux, an Administrator PowerShell on Windows).
 
 To make sure that the typescript compiler is working, let it output its version number in a command shell:
 
@@ -87,9 +93,11 @@ Explanation: If the `tsc.ps1` file is present, then Windows will prefer it over 
 Next, download and install Visual Studio Code from:
 https://code.visualstudio.com
 
-You should also install the INFINITY.JS extension for Visual Studio Code so that you can run your project inside the debugger within the IDE. You can find the extension package in the `tools` folder of INFINITY.JS. The file is called `infinity-*.vsix`. You can install it into Visual Studio Code by opening the "Extensions" view in the left hand side toolbar and choosing "Install from VSIX..." from the three-dot menu at the top:
+You should also install the INFINITY.JS extension for Visual Studio Code so that you can run your project inside the debugger within the IDE. You can find the extension package in the `tools/vscode` folder of the release archive. The file is called `infinity-<version>.vsix` (the `INSTALLATION.md` file next to it describes the installation). You can install it into Visual Studio Code by opening the "Extensions" view in the left hand side toolbar and choosing "Install from VSIX..." from the three-dot menu at the top:
 
 ![Install Visual Studio Code extension](img/setup-vscode-extension.png)
+
+The source code, the release notes and newer versions of the extension are available on [GitHub](https://github.com/Hervar77/infinity-vscode-extension).
 
 > Hint: If english is not your mother tongue, then you might want to check if a Visual Studio Code localization pack is available in your preferred language. You can use the search function of the "Extensions" view to look for language packs and additional extensions.
 

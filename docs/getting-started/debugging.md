@@ -8,11 +8,25 @@ There is a link called "create a launch.json file", which you should click. The 
 
 ![Select workspace folder](img/debug-create-launch-config-select-workspace.png)
 
-Then it will ask you for which debugging environment you would like to create the launch configuration. Select "INFINITY.JS":
+Then it will ask you for which debugging environment you would like to create the launch configuration. Select "INFINITY":
 
 ![Select debug environment](img/debug-create-launch-config-select-environment.png)
 
-This will create a `.vscode/launch.json` file in your project workspace that contains the debug and run configurations for the various platforms. You can now select the launch configuration that you want to use - choose the "INFINITY.JS: Launch (...)" entry for your platform from the drop down at the top of the debug sidebar:
+This will create a `.vscode/launch.json` file in your project workspace that contains the debug and run configurations (debug type `infinity`) for Windows x64 and Linux x64:
+
+```json
+{
+    "type": "infinity",
+    "request": "launch",
+    "name": "INFINITY: Launch (win-x64)",
+    "program": "${workspaceFolder}/js/main.js",
+    "runtime": "${workspaceFolder}/../win-x64/infinity.exe"
+}
+```
+
+The `runtime` path assumes that your project folder is located next to the platform folders in `infinity/bin`, as described in [Setup Development](setup-development.md#setup-infinityjs). The configurations "INFINITY: Run (...)" start your program without the debugger, "INFINITY: Attach" connects to a runtime that is already running (see below).
+
+You can now select the launch configuration that you want to use - choose the "INFINITY: Launch (...)" entry for your platform from the drop down at the top of the debug sidebar:
 
 ![Select launch configuration](img/debug-select-launch-config.png)
 
@@ -53,12 +67,29 @@ Also note the "Breakpoints" list on the lower left hand side. There's a checkbox
 
 There is also a toolbar at the top of the window that lets you continue your program step by step, or until the next breakpoint is hit. You can also abort execution by hitting the stop button. Just hit `F5` (or the play button) again to continue execution. The program will now finish and you will notice that the final `console.log()` has appeared after you have pressed `F5` again.
 
-> Note: If you only get the first line ("Hello"), then you didn't set the log level to zero in the `infinity.ini` file (refer to the [Setup](setup-development.md#infinity-config-file) tutorial).
+> Note: If you only get the first line ("Hello"), then you didn't set the log level to zero in the `infinity.ini` file (refer to the [Setup](setup-development.md#infinityjs-config-file) tutorial).
 >
-> Note: If you don't see any output and the debugger toolbar does not appear, then make sure that you have selected the launch configuration for your platform. If you choose "INFINITY.JS: Launch (linux-x64)" on Microsoft Windows, then Visual Studio will fail to execute the INFINITY.JS Linux runtime and thus produce no output.
+> Note: If you don't see any output and the debugger toolbar does not appear, then make sure that you have selected the launch configuration for your platform. If you choose "INFINITY: Launch (linux-x64)" on Microsoft Windows, then Visual Studio Code will fail to execute the INFINITY.JS Linux runtime and thus produce no output.
 >
 > Note: If you get an error message about missing source map files or line number mappings, then you probably didn't include the `"sourceMap": true` line in your `tsconfig.json` typescript compiler configuration (refer to [Setup Project](setup-project.md#typescript-compiler-configuration)).
 >
 > Note: If you get an error telling you that the source program cannot be started, then the compiled javascript file is probably missing. Make sure you started the compiler before running the debugger, by pressing `ctrl+shift+b` and selecting "tsc: watch" (or "tsc: build"). Also check the terminal in Visual Studio Code for any compiler warnings or errors. If there's a syntax error in your typescript code, then the compiler will fail to compile the javascript file from it.
+
+## Attaching to a Running Runtime
+
+Instead of letting Visual Studio Code start the runtime, you can start INFINITY.JS with the remote debug server yourself and attach to it with the "INFINITY: Attach" configuration (host `localhost`, port `9090` by default):
+
+```bash
+# Windows (from the bin/win-x64 folder)
+infinity.exe -console -debug -port 9090 -paused ../example-1/js/main.js
+
+# Linux (from the bin/linux-x64 folder)
+./infinity -console -debug -port 9090 -paused ../example-1/js/main.js
+```
+
+`-debug` starts the debug server (and disables the script cache, so modified scripts are reloaded), `-port` sets the TCP port (the value must be a separate argument, `-port=9091` is ignored) and `-paused` waits for the debugger before the first line is executed. A relative script path is resolved against the folder of the executable.
+
+!!! warning
+    The debug port has no authentication. Use `-debug` only for development and never expose the port to a public network.
 
 Now that you have your basic project structure and are able to run and debug your code from within the IDE, we'll finish this quick start guide by showing you how to package your program for distribution: [Package Project](package-project.md)

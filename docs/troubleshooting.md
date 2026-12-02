@@ -30,36 +30,43 @@ Before diving into specific issues, run through this quick checklist:
    # Check for missing DLLs
    dumpbin /dependents infinity.exe
    ```
-   Solution: Install Visual C++ Redistributables from Microsoft
+   Solution: Install the Visual C++ Redistributable (`redist/vc_redist.x64.exe` in the release archive). Make sure that the DLLs shipped in `win-x64` (e.g. `libmujs.dll`, OpenSSL 3 `libcrypto-3-x64.dll` and `libssl-3-x64.dll`, `pdfium.dll`, `freeimage.dll`) are next to `infinity.exe`. If OpenSSL cannot be loaded, the runtime stops at startup with `Failed to load OpenSSL 3 (libcrypto, libssl) from <folder>`; on Linux `libcrypto.so.3` and `libssl.so.3` must be next to `infinity`.
 
-2. **Permission denied (Linux/macOS):**
+2. **Permission denied (Linux):**
    ```bash
    # Error: Permission denied
    ```
    Solution:
    ```bash
+   cd bin/linux-x64
    chmod +x infinity
-   ./infinity -console js/main.js
+   ./infinity -console ../my-app/js/main.js
    ```
 
 3. **Missing console flag:**
    ```bash
-   # Windows: No output visible
-   infinity.exe js/main.js  # No console window
+   # No output visible - output only goes to the log file in the logs folder
+   infinity.exe ../my-app/js/main.js
    ```
    Solution:
    ```bash
-   infinity.exe -console js/main.js  # Shows console
+   infinity.exe -console ../my-app/js/main.js  # Shows console output
    ```
+
+4. **Wrong script path:**
+   A relative script path is resolved against the folder of the executable, not against the current directory of your shell. The script is the first argument that ends in `.js`. If no script is found, the runtime prints `Invalid script file parameter for execution`.
+
+5. **Nothing logged:**
+   Console output is filtered by `MinLogLevel` in `infinity.ini` (`0` shows everything including `console.log()`, `1` hides `console.log()`).
 
 ### Module Not Found
 
 **Symptoms:**
 ```
-Error: Module 'infinity.http' not found
+Module infinity.xyz not found
 ```
 
-**Cause:** Module name typo or module not available in your INFINITY.JS version.
+**Cause:** Module name typo, a namespace that is not a module, or a native extension that could not be loaded.
 
 **Solution:**
 ```typescript
@@ -67,15 +74,17 @@ Error: Module 'infinity.http' not found
 infinity.loadModule('infinity.http');      // Correct
 infinity.loadModule('infinity.HTTP');      // WRONG - case matters
 infinity.loadModule('http');               // WRONG - needs full name
+infinity.loadModule('infinity.file');      // WRONG - infinity.file is part of 'infinity.fileSystem'
+infinity.loadModule('infinity.event');     // WRONG - always available, not a module
 ```
 
-Check available modules in `dist/bin/resources/infinity.d.ts`
+Run `infinity -listModules` to list the available modules, or check the module table in the [API reference](api/index.md#modules).
 
 ### Script File Not Found
 
 **Symptoms:**
 ```
-Error: Cannot find script file 'services/user.js'
+Error loading source file ...services/user.js: ...
 ```
 
 **Causes & Solutions:**
@@ -105,29 +114,26 @@ Error: Cannot find script file 'services/user.js'
 ### Port Already in Use
 
 **Symptoms:**
-```
-Error: Cannot bind to port 8080: Address already in use
-```
+- Starting the server fails because the port is already used by another process
 
 **Diagnosis:**
 ```bash
 # Windows
 netstat -ano | findstr :8080
 
-# Linux/macOS
-lsof -i :8080
-netstat -tulpn | grep :8080
+# Linux
+ss -tlnp | grep :8080
 ```
 
 **Solutions:**
 
-1. **Kill existing process:**
+1. **Stop the existing process:**
    ```bash
    # Windows (replace PID with actual process ID)
    taskkill /PID 12345 /F
 
-   # Linux/macOS
-   kill -9 12345
+   # Linux
+   kill 12345
    ```
 
 2. **Use different port:**
@@ -135,43 +141,45 @@ netstat -tulpn | grep :8080
    let server = new infinity.http.server(false, false, false, false, false, 8081);
    ```
 
-3. **Wait for socket timeout:**
-   - Windows/Linux: Wait 30-60 seconds after stopping previous server
-   - Or use `SO_REUSEADDR` (enabled by default in INFINITY.JS)
+3. **Ports below 1024 on Linux:**
+   - Ports like 80 and 443 need root privileges or the capability `CAP_NET_BIND_SERVICE` (e.g. `AmbientCapabilities=CAP_NET_BIND_SERVICE` in the systemd unit), or use a reverse proxy
 
 ### SSL/TLS Certificate Errors
 
 **Symptoms:**
 ```
-Error: Cannot load SSL certificate
 Error: SSL handshake failed
 ```
 
 **Solutions:**
 
 1. **Certificate file not found:**
+   With `ssl = true`, the server uses the test certificate `resources/infinity.crt` and `resources/infinity.key` by default. Set your own certificate with `setCertificate()`. Missing files are silently ignored, so check the paths:
    ```typescript
-   // Check certificate paths
-   console.info(infinity.current.root + 'ssl/cert.pem');
-   console.info(infinity.current.root + 'ssl/key.pem');
+   let certFile = infinity.current.root + '../ssl/cert.pem';
+   let keyFile = infinity.current.root + '../ssl/key.pem';
+
+   infinity.loadModule('infinity.fileSystem');
+   console.info(certFile + ': ' + infinity.file.exists(certFile));
+   console.info(keyFile + ': ' + infinity.file.exists(keyFile));
+
+   server.setCertificate(certFile, keyFile);
    ```
 
 2. **Certificate format issues:**
    - Ensure certificates are in PEM format
-   - Check for proper line endings (LF, not CRLF)
    - Verify certificate chain is complete
 
-3. **Self-signed certificate in development:**
+3. **Client certificates:**
    ```typescript
-   // Disable certificate verification for testing only
    let server = new infinity.http.server(
        true,    // ssl
-       false,   // verifyCertificate - disable for self-signed
+       false,   // verifyCertificate - true requires client certificates (mutual TLS)
        false, false, false, 443
    );
    ```
 
-   **Warning:** Never disable certificate verification in production!
+   `verifyCertificate` doesn't disable anything for self-signed server certificates - it requests and verifies client certificates against a root certificate. Leave it `false` unless your clients authenticate with certificates.
 
 ### High Latency / Slow Responses
 
@@ -205,25 +213,26 @@ let server = new infinity.http.server(
 
 2. **Database not using connection pooling:**
    ```typescript
-   // Enable pooling for 5-10× speedup
-   db.specificOptions['Pooling'] = true;
-   db.specificOptions['MinPoolSize'] = 5;
-   db.specificOptions['MaxPoolSize'] = 20;
+   // Enable pooling (set before connect)
+   db.pooling = true;
+   db.minPoolSize = 5;
+   db.maxPoolSize = 20;
+   db.connect(infinity.database.provider.mysql, 'localhost', 3306, 'mydb', 'user', 'pass');
    ```
 
 3. **Not using transactions for batch operations:**
    ```typescript
-   // Slow: 183× slower without transaction
+   // Slow: one transaction per statement
    for (let i = 0; i < 1000; i++) {
        db.execute('INSERT INTO ...');
    }
 
-   // Fast: Use transaction
-   db.beginTransaction();
+   // Fast: Use one transaction
+   db.startTransaction();
    for (let i = 0; i < 1000; i++) {
        db.execute('INSERT INTO ...');
    }
-   db.commitTransaction();
+   db.commit();
    ```
 
 4. **Compression overhead:**
@@ -249,15 +258,13 @@ Error: ECONNREFUSED
    server.start();  // Don't forget to call start()!
 
    while (!infinity.terminated) {
-       infinity.sleep(250);
+       infinity.event.processQueue();
+       infinity.sleep(25);
    }
    ```
 
-2. **Binding to localhost only:**
-   ```typescript
-   // If you need external access, ensure server binds to 0.0.0.0
-   // (This is default behavior in INFINITY.JS)
-   ```
+2. **Main program ended:**
+   If the main script reaches its end, the runtime terminates and the server stops. Keep the main program in a loop until `infinity.terminated` is `true`.
 
 3. **Firewall blocking:**
    ```bash
@@ -278,10 +285,18 @@ Error: ECONNREFUSED
 
 **Diagnosis:**
 ```typescript
-// Monitor memory usage
-setInterval(() => {
-    console.info('Memory: ' + infinity.memory.used() + ' MB');
-}, 60000);
+// Monitor memory usage in the main loop (there is no setInterval in INFINITY.JS)
+let lastCheck = 0;
+
+while (!infinity.terminated) {
+    if (Date.now() - lastCheck >= 60000) {
+        lastCheck = Date.now();
+        console.info('Process memory: ' + Math.round(infinity.os.processMemory / 1048576) + ' MB');
+    }
+
+    infinity.event.processQueue();
+    infinity.sleep(25);
+}
 ```
 
 **Solutions:**
@@ -297,24 +312,22 @@ setInterval(() => {
    }
    ```
 
-2. **Accumulating arrays/objects:**
+2. **Accumulating data in shared memory or long-running scripts:**
    ```typescript
-   // Bad: Keeps growing
-   let cache = [];
-   server.onRequest = () => {
-       cache.push(getData());  // Memory leak!
-   };
+   infinity.loadModule('infinity.memory');
 
-   // Good: Limit cache size
-   let cache = [];
-   const MAX_CACHE = 1000;
-   server.onRequest = () => {
-       cache.push(getData());
-       if (cache.length > MAX_CACHE) {
-           cache.shift();  // Remove oldest
-       }
-   };
+   // Bad: Entries are never removed
+   infinity.memory.putString('cache', 'user:1', 'John');
+
+   // Good: Let entries expire (here after 300 seconds) and limit the namespace
+   infinity.memory.putString('cache', 'user:1', 'John', 300);
+   infinity.memory.setMaxCount('cache', 1000);
+
+   // Expired entries are only removed by flushExpired() - call it regularly (e.g. in a thread)
+   infinity.memory.flushExpired('cache');
    ```
+
+   Arrays and objects in the main program or in threads that keep growing (e.g. a cache in a long-running loop) need a size limit as well.
 
 3. **Event handlers not unregistered:**
    ```typescript
@@ -436,16 +449,16 @@ Error: Deadlock detected
 1. **Keep transactions short:**
    ```typescript
    // Bad: Long-running transaction
-   db.beginTransaction();
+   db.startTransaction();
    // ... lots of processing ...
-   db.commitTransaction();
+   db.commit();
 
    // Good: Short transaction
    // ... do processing first ...
-   db.beginTransaction();
+   db.startTransaction();
    db.execute('UPDATE ...');
    db.execute('INSERT ...');
-   db.commitTransaction();
+   db.commit();
    ```
 
 2. **Consistent lock ordering:**
@@ -458,10 +471,9 @@ Error: Deadlock detected
 
 3. **Use appropriate isolation level:**
    ```typescript
-   db.isolationLevel = infinity.database.isolationLevel.readCommitted;
-   db.beginTransaction();
+   db.startTransaction(infinity.database.isolationLevel.readCommitted);
    // ... operations ...
-   db.commitTransaction();
+   db.commit();
    ```
 
 ### Character Encoding Issues
@@ -485,7 +497,8 @@ Error: Deadlock detected
 2. **Connection encoding:**
    ```typescript
    // PostgreSQL
-   db.specificOptions['ClientEncoding'] = 'UTF8';
+   db.specificOptions['Charset'] = 'UTF8';
+   db.specificOptions['UseUnicode'] = true;
    ```
 
 ## Multi-threading Issues
@@ -496,18 +509,20 @@ Error: Deadlock detected
 - `thread.stop()` called but thread keeps running
 - Application hangs on exit
 
-**Cause:** Thread not checking `infinity.threadTerminated` flag.
+**Cause:** Thread not checking `infinity.threadTerminated` flag. `thread.stop()` waits until the thread script has finished, so the main program hangs as long as the thread keeps running.
 
 **Solution:**
 ```typescript
 // main.js
+infinity.loadModule('infinity.thread');
+
 let thread = new infinity.thread('worker.js');
 thread.start();
 // Later...
-thread.stop();  // Sets infinity.threadTerminated = true in thread
+thread.stop();  // Sets infinity.threadTerminated = true in thread and waits for it
 
 // worker.js - MUST check flag regularly
-while (!infinity.threadTerminated) {  // Check flag!
+while (!infinity.terminated && !infinity.threadTerminated) {  // Check flags!
     // Do work
     infinity.sleep(100);  // Don't sleep too long
 }
@@ -549,18 +564,19 @@ while (!infinity.threadTerminated) {
 
 2. **Use locks for critical sections:**
    ```typescript
-   infinity.loadModule('infinity.lock');
-
-   if (infinity.lock.tryLock('myResource', 5000)) {
-       try {
-           // Critical section - only one thread at a time
-           let value = infinity.memory.getNumber('state', 'counter');
-           value++;
-           infinity.memory.putNumber('state', 'counter', value);
-       } finally {
-           infinity.lock.unlock('myResource');
-       }
+   // infinity.lock is always available (no loadModule needed)
+   infinity.lock.beginWrite('myResource');
+   try {
+       // Critical section - only one thread at a time
+       let value = infinity.memory.getNumber('state', 'counter');
+       value++;
+       infinity.memory.putNumber('state', 'counter', value);
+   } finally {
+       infinity.lock.endWrite('myResource');
    }
+
+   // For a simple counter, the atomic operation is enough:
+   infinity.memory.increment('state', 'counter', 1);
    ```
 
 3. **Use event system for communication:**
@@ -569,11 +585,11 @@ while (!infinity.threadTerminated) {
    infinity.event.send('dataReady', { id: 123, data: 'test' });
 
    // Thread 2: Receive event
-   infinity.event.register('dataReady', (params) => {
+   infinity.event.register('dataReady', (params: any): void => {
        console.info('Data received: ' + JSON.stringify(params));
    });
 
-   while (!infinity.threadTerminated) {
+   while (!infinity.terminated && !infinity.threadTerminated) {
        infinity.event.processQueue();  // Process events
        infinity.sleep(25);
    }
@@ -588,32 +604,33 @@ while (!infinity.threadTerminated) {
 
 **Solution:**
 
-1. **Use timeout on locks:**
-   ```typescript
-   // Bad: Wait forever (potential deadlock)
-   infinity.lock.lock('resource1');
+`infinity.lock.beginRead()` and `beginWrite()` wait until the lock is available - there is no timeout.
 
-   // Good: Use timeout
-   if (infinity.lock.tryLock('resource1', 5000)) {
-       try {
-           // Use resource
-       } finally {
-           infinity.lock.unlock('resource1');
-       }
-   } else {
-       console.error('Could not acquire lock');
+1. **Always release locks:**
+   ```typescript
+   infinity.lock.beginWrite('resource1');
+   try {
+       // Use resource
+   } finally {
+       infinity.lock.endWrite('resource1');  // Also released if an exception occurs
    }
    ```
 
-2. **Consistent lock ordering:**
+2. **Don't nest locks with the same name:**
+   Calling `beginWrite()` again for a lock that the same script already holds can block forever (under Windows the locks are not reentrant).
+
+3. **Consistent lock ordering:**
    ```typescript
    // Always acquire locks in same order across all threads
    // Good: Always lock A before B
-   infinity.lock.lock('resourceA');
-   infinity.lock.lock('resourceB');
-   // Use resources
-   infinity.lock.unlock('resourceB');
-   infinity.lock.unlock('resourceA');
+   infinity.lock.beginWrite('resourceA');
+   infinity.lock.beginWrite('resourceB');
+   try {
+       // Use resources
+   } finally {
+       infinity.lock.endWrite('resourceB');
+       infinity.lock.endWrite('resourceA');
+   }
    ```
 
 ## Vector Database Issues
@@ -628,102 +645,72 @@ Error: Cannot allocate vector space
 
 **Cause:** Vector database memory usage exceeds available RAM.
 
+The parameters of `infinity.vectordb.open()` are: `namespace, dimensions, maxItems, parallelSearchThreads, compactThreshold, normalize, deleteStrategy, ivfEnabled, ivfNumClusters, ivfNProbe` (see [infinity.vectordb](api/infinity.vectordb.md)).
+
 **Solutions:**
 
 1. **Calculate memory requirements:**
    ```typescript
-   // Memory per vector ≈ dimensions × 4 bytes × (1 + M/2)
-   // For 384 dimensions, M=16:
-   // ≈ 384 × 4 × (1 + 16/2) = 13,824 bytes ≈ 13.5 KB per vector
-
-   // 1M vectors × 13.5 KB ≈ 13.5 GB RAM required
+   // Vectors are stored as 32-bit floats:
+   // memory per vector ≈ dimensions × 4 bytes (plus index overhead)
+   // 384 dimensions: ≈ 1.5 KB per vector, 1M vectors ≈ 1.5 GB
    ```
 
-2. **Reduce vector dimensions:**
+2. **Limit the number of items:**
    ```typescript
-   // Use dimensionality reduction (PCA, UMAP)
-   // 384 dims → 128 dims = 3× less memory
-   infinity.vectordb.open('index', 128, 1000000, ...);
+   // maxItems limits the namespace - when it is reached,
+   // deleteStrategy decides which item is removed
+   infinity.vectordb.open('index', 384, 100000, 2, 0.3, true,
+       infinity.vectordb.deleteStrategy.firstId, true, 316, 10);
    ```
 
-3. **Use IVF for large datasets:**
-   ```typescript
-   // IVF uses less memory than HNSW for 10M+ vectors
-   infinity.vectordb.open(
-       'index',
-       384,
-       10000000,
-       16,
-       0.3,
-       false,  // useHnsw = false (use IVF instead)
-       infinity.vectordb.deleteStrategy.markDeleted,
-       false,  // storeVectors = false (saves memory)
-       200, 10
-   );
-   ```
+3. **Reduce vector dimensions:**
+   Use an embedding model with fewer dimensions (e.g. 384 instead of 1536) - memory grows linearly with the dimensions.
 
 ### Poor Search Accuracy / Low Recall
 
 **Symptoms:**
-- Expected results not in top-k
-- Recall < 0.90
+- Expected results missing in the search result
 
 **Solutions:**
 
-1. **Increase efSearch:**
+1. **Search more IVF clusters:**
    ```typescript
-   // Low accuracy: efSearch = 5
-   infinity.vectordb.open('index', 384, 100000, 16, 0.3, true,
-       infinity.vectordb.deleteStrategy.markDeleted, true, 200, 5);
-
-   // Higher accuracy: efSearch = 20
-   infinity.vectordb.open('index', 384, 100000, 16, 0.3, true,
-       infinity.vectordb.deleteStrategy.markDeleted, true, 200, 20);
+   // ivfNProbe: number of clusters searched per query (higher = more accurate, slower)
+   infinity.vectordb.open('index', 384, 100000, 2, 0.3, true,
+       infinity.vectordb.deleteStrategy.firstId, true, 316, 30);
    ```
 
-2. **Increase M parameter:**
+2. **Disable IVF for small datasets:**
    ```typescript
-   // M = 32 for higher accuracy (uses more memory)
-   infinity.vectordb.open('index', 384, 100000, 32, 0.3, true,
-       infinity.vectordb.deleteStrategy.markDeleted, true, 200, 10);
+   // ivfEnabled = false: exact search over all vectors
+   infinity.vectordb.open('index', 384, 10000, 2, 0.3, true,
+       infinity.vectordb.deleteStrategy.firstId, false, 0, 0);
    ```
 
-3. **Increase efConstruction during indexing:**
-   ```typescript
-   // Higher efConstruction = better index quality
-   infinity.vectordb.open('index', 384, 100000, 16, 0.3, true,
-       infinity.vectordb.deleteStrategy.markDeleted, true, 400, 10);
-   //                                                         ^^^ increased
-   ```
+3. **Check the similarity threshold:**
+   `infinity.vectordb.search(namespace, vector, threshold, maxResults)` only returns results with a similarity above `threshold`. Lower the threshold if relevant results are missing.
 
 ### Slow Vector Search
 
 **Symptoms:**
-- Search latency > 50ms
+- High search latency
 - Low queries per second
 
 **Solutions:**
 
-1. **Decrease efSearch:**
+1. **Enable IVF for large datasets:**
    ```typescript
-   // Trade accuracy for speed
-   infinity.vectordb.open('index', 384, 100000, 16, 0.3, true,
-       infinity.vectordb.deleteStrategy.markDeleted, true, 200, 5);
-   //                                                             ^ lower
+   // ivfNumClusters ≈ sqrt(maxItems), ivfNProbe ≈ 1-10 % of the clusters
+   infinity.vectordb.open('index', 384, 1000000, 4, 0.3, true,
+       infinity.vectordb.deleteStrategy.firstId, true, 1000, 20);
    ```
 
-2. **Use smaller M:**
-   ```typescript
-   // M = 8 for faster search (slightly less accurate)
-   infinity.vectordb.open('index', 384, 100000, 8, 0.3, true,
-       infinity.vectordb.deleteStrategy.markDeleted, true, 200, 10);
-   ```
+2. **Use more search threads:**
+   Increase `parallelSearchThreads` (typically 1-4) if CPU cores are available.
 
 3. **Reduce vector dimensions:**
-   ```typescript
-   // Use dimensionality reduction
-   // 768 dims → 384 dims ≈ 2× faster
-   ```
+   Fewer dimensions mean less work per comparison.
 
 ## Performance Issues
 
@@ -783,8 +770,9 @@ top -p $(pgrep infinity)
 
 **Diagnosis:**
 ```typescript
-infinity.loadModule('infinity.memory');
-console.info('Memory used: ' + infinity.memory.used() + ' MB');
+// infinity.os is always available
+console.info('Process memory: ' + Math.round(infinity.os.processMemory / 1048576) + ' MB');
+console.info('Free system memory: ' + Math.round(infinity.os.memoryFree / 1048576) + ' MB');
 ```
 
 **Solutions:**
@@ -809,9 +797,10 @@ console.info('Memory used: ' + infinity.memory.used() + ' MB');
 
 3. **Stream large responses:**
    ```typescript
-   // Don't load entire file into memory
-   // Use streaming for large files
-   infinity.http.response.sendFile('large-file.zip');
+   // Don't load the entire file into a string -
+   // let the server send the file from disk
+   infinity.http.response.contentType = 'application/zip';
+   infinity.http.response.contentFilename = infinity.current.root + '../files/large-file.zip';
    ```
 
 ## Common JavaScript Errors
@@ -834,7 +823,7 @@ TypeError: xxx is not a function
    // Good
    let value = user && user.address ? user.address.city : 'Unknown';
 
-   // Or use optional chaining (if supported)
+   // Or use optional chaining in TypeScript (compiled to ES5 by tsc)
    let value = user?.address?.city ?? 'Unknown';
    ```
 
@@ -850,9 +839,7 @@ TypeError: xxx is not a function
 ### Module Loading Order
 
 **Symptoms:**
-```
-Error: infinity.http is undefined
-```
+- A `TypeError` when accessing e.g. `infinity.http.server` - the namespace `infinity.http` is `undefined`
 
 **Cause:** Accessing module before loading.
 
@@ -883,13 +870,15 @@ Error: Cannot read file
    console.info('Config path: ' + configPath);  // Verify
    ```
 
+   Relative paths in file functions are resolved against the folder of the executable (the current directory of the process), not against your main program.
+
 2. **Check file exists before reading:**
    ```typescript
-   infinity.loadModule('infinity.file');
+   infinity.loadModule('infinity.fileSystem');
 
    let filePath = infinity.current.root + 'data.json';
    if (infinity.file.exists(filePath)) {
-       let content = infinity.file.readText(filePath);
+       let content = infinity.file.readString(filePath, infinity.encoding.utf8);
    } else {
        console.error('File not found: ' + filePath);
    }
@@ -901,8 +890,10 @@ If you've tried the solutions above and still have issues:
 
 ### 1. Enable Detailed Logging
 
+Set `MinLogLevel=0` in the `[LogFile]` section of `infinity.ini` and start the runtime with `-console`. The log files are written to the `logs` folder next to the platform folders.
+
 ```typescript
-// Enable debug output
+// Log all HTTP requests
 infinity.loadModule('infinity.http');
 let server = new infinity.http.server(false, false, false, false,
     true,  // accessLog = true
@@ -915,7 +906,7 @@ let server = new infinity.http.server(false, false, false, false,
 // System information
 console.info('INFINITY.JS Version: ' + infinity.version);  // Always include version!
 
-infinity.loadModule('infinity.os');
+// infinity.os is always available (no loadModule needed)
 console.info('OS: ' + infinity.os.name);
 console.info('CPU cores: ' + infinity.os.processorCount);
 console.info('Root path: ' + infinity.current.root);
@@ -938,7 +929,8 @@ server.start();
 console.info('Server started, press Ctrl+C to stop');
 
 while (!infinity.terminated) {
-    infinity.sleep(250);
+    infinity.event.processQueue();
+    infinity.sleep(25);
 }
 
 server.stop();
@@ -965,8 +957,8 @@ If you've found a bug:
 
 **Example Issue Template:**
 ```
-**INFINITY.JS Version:** 3.0.1234
-**OS:** Windows 10 Pro / Ubuntu 22.04
+**INFINITY.JS Version:** 3.11.285
+**OS:** Windows 11 Pro (x64) / Ubuntu 24.04 (x64)
 **Issue:** Server crashes on large POST requests
 
 **Code to reproduce:**
@@ -1052,9 +1044,8 @@ If you've found a bug:
 
 3. **Monitor resource usage:**
    ```typescript
-   setInterval(() => {
-       console.info('Memory: ' + infinity.memory.used() + ' MB');
-   }, 300000);  // Every 5 minutes
+   // e.g. every 5 minutes in the main loop or a scheduled task
+   console.info('Process memory: ' + Math.round(infinity.os.processMemory / 1048576) + ' MB');
    ```
 
 ## Quick Reference
@@ -1066,10 +1057,11 @@ If you've found a bug:
 | Thread won't stop | Check `infinity.threadTerminated` in loop |
 | Memory leak | Call `.free()` on objects |
 | High CPU | Reduce threads, add `sleep()` calls |
-| Module not found | Check spelling, use full name |
+| Module not found | Check spelling, use full name, run `infinity -listModules` |
+| No console output | Start with `-console`, set `MinLogLevel=0` |
 | File not found | Use `infinity.current.root` for absolute path |
 | Connection refused | Call `server.start()` |
-| Encoding issues | Set `charset = 'utf8mb4'` |
-| Deadlock | Use lock timeouts, consistent ordering |
+| Encoding issues | Set the `Charset` specific option (e.g. `'utf8mb4'` for MySQL) |
+| Deadlock | Always release locks in `finally`, consistent ordering |
 
 For more detailed solutions, see the sections above.

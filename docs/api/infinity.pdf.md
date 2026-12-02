@@ -2,7 +2,9 @@
 
 Provides functionality for creating and formatting PDF (Portable Document Format) files. Supports pixel-perfect embedding of images, aligning text, drawing Bezier curves. Lets you rotate pages as well as render them to image files.
 
-Module: `infinity.pdf`
+Module: `infinity.pdf` (available under Windows only)
+
+Colors are specified as RGBA numbers in the format `0xRRGGBBAA`, e.g. `0x000000FF` for opaque black or `0xFF000080` for semi-transparent red.
 
 <div class="doc-toc" markdown="1">
 
@@ -134,6 +136,7 @@ myPdf.addPage(2, 595, 842);//DIN A4 @72 PPI
 myPdf.pageRotation=90;
 
 myPdf.saveToFile('test.pdf');
+myPdf.free();
 ```
 
 ---
@@ -146,7 +149,7 @@ myPdf.saveToFile('test.pdf');
 
 Type: `boolean`
 
-Specifies whether to fill with [`fillColor`](#infinity.pdf.fillColor_property) the shapes you create with [`lineTo()`](#infinity.pdf.lineTo_function) and [`bezierTo()`](#infinity.pdf.bezierTo_function).
+Specifies whether to fill with [`fillColor`](#infinity.pdf.fillColor_property) the shapes you create with [`lineTo()`](#infinity.pdf.lineTo_function) and [`bezierTo()`](#infinity.pdf.bezierTo_function). Takes effect when [`createPath()`](#infinity.pdf.createPath_function) is called. Default: `false`.
 
 ---
 
@@ -154,7 +157,7 @@ Specifies whether to fill with [`fillColor`](#infinity.pdf.fillColor_property) t
 
 Type: `number`
 
-Specifies the color to fill in shapes, see [`fill`](#infinity.pdf.fill_property).
+Specifies the color (`0xRRGGBBAA`) to fill in shapes, see [`fill`](#infinity.pdf.fill_property). Takes effect when [`createPath()`](#infinity.pdf.createPath_function) is called. Default: `0x000000FF` (black).
 
 ---
 
@@ -162,7 +165,7 @@ Specifies the color to fill in shapes, see [`fill`](#infinity.pdf.fill_property)
 
 Type: `string`
 
-Specifies the font to use with [`addText()`](#infinity.pdf.addText_function).
+Specifies the name of the font to use with [`addText()`](#infinity.pdf.addText_function). Default: `'Arial'`.
 
 ---
 
@@ -170,7 +173,7 @@ Specifies the font to use with [`addText()`](#infinity.pdf.addText_function).
 
 Type: `infinity.pdf.align`
 
-Specifies the alignment of text created by [`addText()`](#infinity.pdf.addText_function), according to [`align`](#infinity.pdf.align_enum).
+Specifies the alignment of text created by [`addText()`](#infinity.pdf.addText_function), according to [`align`](#infinity.pdf.align_enum). Default: `infinity.pdf.align.left`.
 
 ---
 
@@ -178,7 +181,7 @@ Specifies the alignment of text created by [`addText()`](#infinity.pdf.addText_f
 
 Type: `number`
 
-Specifies the color of the text created by [`addText()`](#infinity.pdf.addText_function).
+Specifies the color (`0xRRGGBBAA`) of the text created by [`addText()`](#infinity.pdf.addText_function). Default: `0x000000FF` (black).
 
 ---
 
@@ -186,7 +189,7 @@ Specifies the color of the text created by [`addText()`](#infinity.pdf.addText_f
 
 Type: `number`
 
-Specifies the size of the text created by [`addText()`](#infinity.pdf.addText_function).
+Specifies the size of the text created by [`addText()`](#infinity.pdf.addText_function). Default: `12`.
 
 ---
 
@@ -202,7 +205,7 @@ Gets or sets the current page to be worked on.
 
 Type: `number`
 
-Gets or sets the rotation of the current page in degrees. Only values like `90`, `180`, `270` lead to actual changes.
+Gets or sets the rotation of the current page in degrees. Only the values `0`, `90`, `180` and `270` are supported; any other value sets the rotation to `0`.
 
 ---
 
@@ -210,7 +213,7 @@ Gets or sets the rotation of the current page in degrees. Only values like `90`,
 
 Type: `string`
 
-Gets or sets the pdf-file password.
+Gets or sets the pdf-file password (e.g. to open an encrypted document with [`loadFromFile()`](#infinity.pdf.loadFromFile_function)).
 
 ---
 
@@ -218,7 +221,7 @@ Gets or sets the pdf-file password.
 
 Type: `boolean`
 
-Specifies whether to draw a stroke with operations like [`lineTo()`](#infinity.pdf.lineTo_function) and [`bezierTo()`](#infinity.pdf.bezierTo_function) (the created shapes still can be filled with colors).
+Specifies whether to draw a stroke (before version 3.11 the getter returned `1`/`0` instead of a boolean) with operations like [`lineTo()`](#infinity.pdf.lineTo_function) and [`bezierTo()`](#infinity.pdf.bezierTo_function) (the created shapes still can be filled with colors). Takes effect when [`createPath()`](#infinity.pdf.createPath_function) is called. Default: `true`.
 
 ---
 
@@ -226,7 +229,7 @@ Specifies whether to draw a stroke with operations like [`lineTo()`](#infinity.p
 
 Type: `number`
 
-Specifies the color of the next drawn stroke.
+Specifies the color (`0xRRGGBBAA`) of the stroke. Takes effect when [`createPath()`](#infinity.pdf.createPath_function) is called. Default: `0x000000FF` (black).
 
 ---
 
@@ -234,7 +237,7 @@ Specifies the color of the next drawn stroke.
 
 Type: `number`
 
-Specifies the width of the next drawn stroke.
+Specifies the width of the stroke. Takes effect when [`createPath()`](#infinity.pdf.createPath_function) is called. Default: `1`.
 
 ---
 
@@ -314,7 +317,7 @@ Gets the value of the title metadata field.
 
 Type: `string`
 
-Gets the value of the version metadata field.
+Gets the PDF version of the document (`'1.0'` to `'1.7'`, or `'unknown'`).
 
 ---
 
@@ -324,7 +327,7 @@ Gets the value of the version metadata field.
 
 ### constructor() {: #infinity.pdf.constructor_function .doc-function}
 
-Lets you create an INFINITY.JS pdf file object instance. Doesn't accept parameters.
+Lets you create an INFINITY.JS pdf file object instance containing a new, empty document. Doesn't accept parameters. Throws an error if the PDFium library (`pdfium.dll`) cannot be loaded or lacks required functions (before version 3.11 this ended the script).
 
 Signature:
 ```typescript
@@ -342,7 +345,7 @@ let myPdf = new infinity.pdf();
 
 ### addImage() {: #infinity.pdf.addImage_function .doc-function}
 
-Embeds an image out of the given stream into the current page of the pdf document at the specified coordinates.
+Embeds an image out of the given stream into the current page of the pdf document at the specified coordinates. The image formats supported by [infinity.image](infinity.image.md) can be used. Throws an error if the image cannot be loaded.
 
 Signature:
 ```typescript
@@ -361,10 +364,10 @@ Parameters:
   >The vertical coordinate in pixels.
 
 - width: `number`, optional
-  >The width for the embedded image.
+  >The width for the embedded image. Only used if `height` is given too. Default: the width of the image in pixels.
 
 - height: `number`, optional
-  >The height for the embedded image.
+  >The height for the embedded image. Only used if `width` is given too. Default: the height of the image in pixels.
 
 
 Example:
@@ -377,7 +380,7 @@ myPdf.addImage(myStream, myPdf.pageWidth*0.88, myPdf.pageHeight*0.95);
 
 ### addImage() {: #infinity.pdf.addImage_function .doc-function}
 
-Embeds the given image file into the current page of the pdf document at the specified coordinates.
+Embeds the given image file into the current page of the pdf document at the specified coordinates. The image formats supported by [infinity.image](infinity.image.md) can be used. Throws an error if the image cannot be loaded.
 
 Signature:
 ```typescript
@@ -396,10 +399,10 @@ Parameters:
   >The vertical coordinate in pixels.
 
 - width: `number`, optional
-  >The width for the embedded image.
+  >The width for the embedded image. Only used if `height` is given too. Default: the width of the image in pixels.
 
 - height: `number`, optional
-  >The height for the embedded image.
+  >The height for the embedded image. Only used if `width` is given too. Default: the height of the image in pixels.
 
 
 Example:
@@ -462,7 +465,7 @@ myPdf.addPath();
 
 ### addText() {: #infinity.pdf.addText_function .doc-function}
 
-Adds a row of text to the current page at the specified coordinates of the current page.
+Adds a row of text to the current page at the specified coordinates, using the current [`font`](#infinity.pdf.font_property), [`fontSize`](#infinity.pdf.fontSize_property), [`fontColor`](#infinity.pdf.fontColor_property) and [`fontAlign`](#infinity.pdf.fontAlign_property).
 
 Signature:
 ```typescript
@@ -480,8 +483,8 @@ Parameters:
 - y: `number`
   >The vertical coordinate in pixels.
 
-- angle: `number`
-  >The angle in degrees.
+- angle: `number`, optional
+  >The angle in degrees. Default: `0`.
 
 
 Example:
@@ -510,13 +513,13 @@ Parameters:
   >The horizontal coordinate in pixels of the first control point used to specify the shape of the curve.
 
 - y1: `number`
-  >The vertical coordinate in pixels of the first control point used to specify the shape of the curve of the first control point used to specify the shape of the curve.
+  >The vertical coordinate in pixels of the first control point used to specify the shape of the curve.
 
 - x2: `number`
   >The horizontal coordinate in pixels of the second control point used to specify the shape of the curve.
 
 - y2: `number`
-  >The vertical coordinate in pixels of the first control point used to specify the shape of the curve of the second control point used to specify the shape of the curve.
+  >The vertical coordinate in pixels of the second control point used to specify the shape of the curve.
 
 - x3: `number`
   >The horizontal coordinate in pixels of the destination point for the end of the curve.
@@ -561,7 +564,7 @@ myPdf.addPath();
 
 ### createPath() {: #infinity.pdf.createPath_function .doc-function}
 
-Sets a start point for a new path
+Sets a start point for a new path. The current values of [`fill`](#infinity.pdf.fill_property), [`fillColor`](#infinity.pdf.fillColor_property), [`stroke`](#infinity.pdf.stroke_property), [`strokeColor`](#infinity.pdf.strokeColor_property) and [`strokeWidth`](#infinity.pdf.strokeWidth_property) are used for the new path.
 
 Signature:
 ```typescript
@@ -610,7 +613,7 @@ myPdf.deletePage(2);
 
 ### free() {: #infinity.pdf.free_function .doc-function}
 
-Frees the memory previously occupied by the pdf object instance.
+Frees the memory previously occupied by the pdf object instance. The object must not be used afterwards: methods and properties that access the document then throw an error.
 
 Signature:
 ```typescript
@@ -627,7 +630,7 @@ myPdf.free();
 
 ### lineTo() {: #infinity.pdf.lineTo_function .doc-function}
 
-Draws a straight line from the current point of the path to the specified coordninates.
+Draws a straight line from the current point of the path to the specified coordinates.
 
 Signature:
 ```typescript
@@ -654,7 +657,7 @@ myPdf.lineTo(myPdf.pageWidth*0.8, myPdf.pageHeight*0.84);
 
 ### loadFromFile() {: #infinity.pdf.loadFromFile_function .doc-function}
 
-Loads data from the given pdf-file into memory.
+Loads the given pdf-file, replacing the current document. Returns `false` if the file cannot be loaded (e.g. if it does not exist, is not a valid pdf-file or the [`password`](#infinity.pdf.password_property) is wrong).
 
 Signature:
 ```typescript
@@ -672,7 +675,9 @@ Return type: `boolean`
 Example:
 
 ```typescript
-myPdf.loadFromFile('test.pdf');
+if ( myPdf.loadFromFile('test.pdf') ) {
+  console.debug(myPdf.pageCount);
+}
 ```
 
 ---
@@ -722,7 +727,7 @@ myPdf.reloadPage();
 
 ### renderPage() {: #infinity.pdf.renderPage_function .doc-function}
 
-Renders the current page to an image file at the given location.
+Renders the current page to an image file at the given location. The image format is determined by the file extension (e.g. `.bmp`, `.png`, `.jpg`). Throws an error if the image cannot be saved.
 
 Signature:
 ```typescript
@@ -757,7 +762,7 @@ myPdf.renderPage('test.bmp', 0, 0, 595, 841);
 
 ### saveToFile() {: #infinity.pdf.saveToFile_function .doc-function}
 
-Saves the created work as a pdf-file at the given location.
+Saves the document as a pdf-file at the given location. Returns `true` on success.
 
 Signature:
 ```typescript
@@ -810,11 +815,11 @@ Values:
 - left: `0`
   >Align text to the left side of the document.
 
-- center: `1`
-  >Align text to the center of the document.
-
-- right: `2`
+- right: `1`
   >Align text to the right side of the document.
+
+- center: `2`
+  >Align text to the center of the document.
 
 Example:
 

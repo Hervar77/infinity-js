@@ -57,7 +57,7 @@ myArchive.free();
 
 ## file {: #infinity.zip.file_class .doc-class}
 
-The class for compression and extraction operations on files in INFINITY.JS.
+The class for compression and extraction operations on ZIP-archive files in INFINITY.JS. Files added with [add()](#infinity.zip.file.add_function) are compressed with the Deflate method.
 
 <div class="doc-toc" markdown="1">
 
@@ -88,7 +88,7 @@ The class for compression and extraction operations on files in INFINITY.JS.
 
 ### comment {: #infinity.zip.file.comment_property .doc-property}
 
-Gets or sets comments for the ZIP-archive.
+Gets or sets the comment of the ZIP-archive. A changed comment is written when an archive opened for writing is closed.
 
 Type: `string`
 
@@ -106,7 +106,7 @@ Type: `number`
 
 ### fileNames (readonly) {: #infinity.zip.file.fileNames_property .doc-property .doc-readonly}
 
-Gets the list of files inside the ZIP-archive.
+Gets the list of the names of the files inside the ZIP-archive (as stored in the archive, with `/` as path delimiter). The index of a name in this list can be passed to [extract()](#infinity.zip.file.extract_function).
 
 Type: [`infinity.zip.file.stringArray`](#infinity.zip.file.stringArray_interface)
 
@@ -136,7 +136,7 @@ let myArchive = new infinity.zip.file();
 
 ### add() {: #infinity.zip.file.add_function .doc-function}
 
-Adds a file to the ZIP-archive.
+Adds a file to the ZIP-archive. The archive must have been opened with the mode `write` or `readWrite`, otherwise an error is thrown.
 
 Signature:
 ```typescript
@@ -146,10 +146,10 @@ add( fileName: string, archiveFileName?: string ): void
 Parameters:
 
 - fileName: `string`
-  >Filename, relative path (location relative to the folder with the used INFINITY.JS executable file) or absolute path to the file to be opened.
+  >Filename, relative path (location relative to the folder with the used INFINITY.JS executable file) or absolute path to the file to be added.
 
 - archiveFileName: `string`, optional
-  >The name of the file inside the archive. Can differ from the original file name.
+  >The name of the file inside the archive (may contain subdirectories separated by `/`). Default: the filename of `fileName` without path.
 
 
 
@@ -163,7 +163,7 @@ myArchive.add('dataToCompress.txt');
 
 ### close() {: #infinity.zip.file.close_function .doc-function}
 
-Closes the ZIP-archive.
+Closes the ZIP-archive. For an archive opened with the mode `write` or `readWrite`, the archive directory is written to the file.
 
 Signature:
 ```typescript
@@ -180,7 +180,7 @@ myArchive.close();
 
 ### extract() {: #infinity.zip.file.extract_function .doc-function}
 
-Extracts the file indicated by the given index number out of the ZIP-archive and writes it to the specified location.
+Extracts the file indicated by the given index number out of the ZIP-archive and writes it to the specified directory. An existing file is overwritten. Throws an error if the name of the file inside the archive points outside of the target directory (e.g. `../file.txt` or an absolute path; since version 3.11).
 
 Signature:
 ```typescript
@@ -190,13 +190,13 @@ extract( index: number, path?: string, createSubDirs?: boolean ): void
 Parameters:
 
 - index: `number`
-  >The zero-based index of the file contained in the archive.
+  >The zero-based index of the file contained in the archive (see [fileNames](#infinity.zip.file.fileNames_property)).
 
 - path: `string`, optional
-  >Filename, relative path (location relative to the folder with the used INFINITY.JS executable file) or absolute path to the file which should contain the decompressed output.
+  >Relative (location relative to the folder with the used INFINITY.JS executable file) or absolute path to the directory, into which the file should be extracted. Default: `''` (the folder with the used INFINITY.JS executable file).
 
 - createSubDirs: `boolean`, optional
-  >Indicates, whether to create subdirectories according to the directory structure inside the ZIP-archive.
+  >Indicates, whether to create subdirectories according to the directory structure inside the ZIP-archive. If `false`, the file is written directly into `path`. Default: `true`.
 
 
 Example:
@@ -209,7 +209,7 @@ myArchive.extract(3, './', true);
 
 ### extract() {: #infinity.zip.file.extract_function .doc-function}
 
-Extracts the file indicated by the given filename out of the ZIP-archive and writes it to the specified location.
+Extracts the file indicated by the given filename out of the ZIP-archive and writes it to the specified directory. An existing file is overwritten. Throws an error if the archive doesn't contain a file with this name, or if the name points outside of the target directory (e.g. `../file.txt` or an absolute path; since version 3.11).
 
 Signature:
 ```typescript
@@ -219,13 +219,13 @@ extract( fileName: string, path?: string, createSubDirs?: boolean ): void
 Parameters:
 
 - fileName: `string`
-  >The name of the file contained in the archive.
+  >The name of the file contained in the archive (as listed in [fileNames](#infinity.zip.file.fileNames_property)).
 
 - path: `string`, optional
-  >Filename, relative path (location relative to the folder with the used INFINITY.JS executable file) or absolute path to the file which should contain the decompressed output.
+  >Relative (location relative to the folder with the used INFINITY.JS executable file) or absolute path to the directory, into which the file should be extracted. Default: `''` (the folder with the used INFINITY.JS executable file).
 
 - createSubDirs: `boolean`, optional
-  >Indicates, whether to create subdirectories according to the directory structure inside the ZIP-archive.
+  >Indicates, whether to create subdirectories according to the directory structure inside the ZIP-archive. If `false`, the file is written directly into `path`. Default: `true`.
 
 
 
@@ -239,7 +239,7 @@ myArchive.extract('toBeExtracted.txt', './', true);
 
 ### free() {: #infinity.zip.file.free_function .doc-function}
 
-Frees up memory occupied by the INFINITY.JS ZIP-file object instance.
+Frees up memory occupied by the INFINITY.JS ZIP-file object instance. The object must not be used afterwards: all other methods and properties then throw an error.
 
 Signature:
 ```typescript
@@ -256,7 +256,7 @@ myArchive.free();
 
 ### open() {: #infinity.zip.file.open_function .doc-function}
 
-Opens or creates a ZIP-archive inside an INFINITY.JS ZIP-file object instance.
+Opens or creates a ZIP-archive inside an INFINITY.JS ZIP-file object instance. A previously opened archive is closed first. With the mode `write`, a new archive is created (an existing file is overwritten). Throws an error if the file cannot be opened or is not a valid ZIP-archive, or if the mode is `closed`.
 
 Signature:
 ```typescript
@@ -277,7 +277,7 @@ Example:
 ```typescript
 infinity.loadModule('infinity.zip');
 let myArchive = new infinity.zip.file();
-myArchive.open('archive.zip', infinity.zip.file.readWrite);
+myArchive.open('archive.zip', infinity.zip.file.mode.readWrite);
 ```
 
 
@@ -286,7 +286,7 @@ myArchive.open('archive.zip', infinity.zip.file.readWrite);
 
 ## stream {: #infinity.zip.stream_class .doc-class}
 
-The class for compression and extraction operations on streams.
+A read-only stream that provides a ZIP-archive built on the fly from the files added with [add()](#infinity.zip.stream.add_function). The files are stored without compression (ZIP64 format, UTF-8 filenames); their contents are only read from disk when the stream is read. The archive layout is generated on the first access to [size](#infinity.zip.stream.size_property), [position](#infinity.zip.stream.position_property) or the stream data, so all files must be added (and the comment set) before that: afterwards [add()](#infinity.zip.stream.add_function) and setting the [comment](#infinity.zip.stream.comment_property) throw an error (before version 3.11 they were silently ignored).
 
 <div class="doc-toc" markdown="1">
 
@@ -312,7 +312,19 @@ Example:
 
 ```typescript
 infinity.loadModule('infinity.zip');
-let myStream = new infinity.zip.stream();
+infinity.loadModule('infinity.stream');
+
+let zipStream = new infinity.zip.stream();
+let fileStream = new infinity.stream('archive.zip', infinity.fileMode.create);
+
+try {
+  zipStream.add('test.txt');
+  zipStream.add('test2.txt', 'data/test2.txt');
+  fileStream.copyFrom(zipStream);
+} finally {
+  fileStream.free();
+  zipStream.free();
+}
 ```
 
 ---
@@ -325,7 +337,7 @@ let myStream = new infinity.zip.stream();
 
 Type: `string`
 
-Gets or sets the comment for the ZIP-archive.
+Gets or sets the comment for the ZIP-archive (at most 65535 bytes).
 
 ---
 
@@ -333,7 +345,7 @@ Gets or sets the comment for the ZIP-archive.
 
 Type: `number`
 
-Gets or sets the pointer position
+Gets or sets the current read position within the generated ZIP-archive.
 
 ---
 
@@ -341,7 +353,7 @@ Gets or sets the pointer position
 
 Type: `number`
 
-Gets or sets the stream size.
+Gets the size of the generated ZIP-archive in bytes. Setting the size throws an error, because the stream is read-only.
 
 ---
 
@@ -357,7 +369,7 @@ Gets the quantity of files contained inside the ZIP-archive.
 
 Type: [`infinity.zip.stream.fileArray`](#infinity.zip.stream.fileArray_interface)
 
-Gets the list of files inside the ZIP-archive.
+Gets the list of files added to the ZIP-archive.
 
 ---
 
@@ -367,7 +379,7 @@ Gets the list of files inside the ZIP-archive.
 
 ### constructor() {: #infinity.zip.stream.constructor_function .doc-function}
 
-Lets you instantiate an INFINITY.JS ZIP-file object instance for operations on streams. Doesn't accept parameters. 
+Lets you instantiate an empty INFINITY.JS ZIP stream object instance. Doesn't accept parameters. 
 
 Signature:
 ```typescript
@@ -385,7 +397,7 @@ let myStream = new infinity.zip.stream();
 
 ### add() {: #infinity.zip.stream.add_function .doc-function}
 
-Adds a file to the ZIP-archive.
+Adds a file to the ZIP-archive. The file is read once to determine its size and CRC32 checksum; an error is thrown if it cannot be opened. The file must still exist and must not change until the stream has been read.
 
 Signature:
 ```typescript
@@ -395,19 +407,19 @@ add( localFileName: string, archiveFileName?: string, created?: number, modified
 Parameters:
 
 - localFileName: `string`
-  >Filename, relative path (location relative to the folder with the used INFINITY.JS executable file) or absolute path to the file to be opened.
+  >Filename, relative path (location relative to the folder with the used INFINITY.JS executable file) or absolute path to the file to be added.
 
 - archiveFileName: `string`, optional
-  >The name of the file inside the archive.
+  >The name of the file inside the archive (may contain subdirectories separated by `/`). Default: the filename of `localFileName` without path.
 
 - created: `number`, optional
-  >Sets the file creation timestamp.
+  >Sets the file creation timestamp (Unix timestamp in milliseconds). Default: `0` (1970-01-01).
 
 - modified: `number`, optional
-  >Sets the timestamp of the last file modification.
+  >Sets the timestamp of the last file modification (Unix timestamp in milliseconds). Default: `0` (1970-01-01).
 
 - lastAccess: `number`, optional
-  >Sets the timestamp of the last access to the file.
+  >Sets the timestamp of the last access to the file (Unix timestamp in milliseconds). Default: `0` (1970-01-01).
 
 - comment: `string`, optional
   >Can contain a comment about the file inside the ZIP-archive.
@@ -417,14 +429,14 @@ Parameters:
 Example:
 
 ```typescript
-myStream.add('dataToCompress.txt');
+myStream.add('report.pdf', 'reports/report.pdf', Date.now(), Date.now(), Date.now());
 ```
 
 ---
 
 ### copyFrom() {: #infinity.zip.stream.copyFrom_function .doc-function}
 
-Copies all or the specified amount of files from the given INFINITY.JS ZIP stream object to the current INFINITY.JS ZIP stream object.
+Copies the specified number of bytes from the given stream into the current stream (like [infinity.stream.copyFrom()](infinity.stream.md#infinity.stream.copyFrom_function)). Because a ZIP stream is read-only, this throws an error unless there is nothing to copy. To read the generated archive, copy it into another stream instead, e.g. with `fileStream.copyFrom(zipStream)`.
 
 Signature:
 ```typescript
@@ -433,11 +445,11 @@ copyFrom( stream: infinity.zip.stream, count?: number ): number
 
 Parameters:
 
-- stream: [`infinity.zip.stream`](infinity.stream.md)
-  >INFINITY.JS ZIP stream object to copy from.
+- stream: [`infinity.zip.stream`](#infinity.zip.stream_class)
+  >Stream object to copy from.
 
 - count: `number`, optional
-  >The number of files to copy.
+  >The number of bytes to copy. Default: `0` (complete stream).
 
 
 Return type: `number`
@@ -452,7 +464,7 @@ myStream.copyFrom(stream);
 
 ### free() {: #infinity.zip.stream.free_function .doc-function}
 
-Frees up memory occupied by the INFINITY.JS ZIP stream object instance.
+Frees up memory occupied by the INFINITY.JS ZIP stream object instance. The object must not be used afterwards: all other methods and properties then throw an error.
 
 Signature:
 ```typescript
@@ -512,21 +524,24 @@ The mode enums specify the mode in which a ZIP-archive is being opened.
 
 Values:
 
+- closed: `0`
+  >The archive is closed. Not allowed for [open()](#infinity.zip.file.open_function).
+
 - read: `1`
-  >Specifies read only acces.
+  >Specifies read only access to an existing archive.
 
 - readWrite: `2`
-  >Specifies read and write access.
+  >Specifies read and write access to an existing archive (files can be extracted and added).
 
 - write: `3`
-  >Specifies write only acces.
+  >Creates a new archive (an existing file is overwritten) for adding files.
 
 Example:
 
 ```typescript
 infinity.loadModule('infinity.zip');
 let myArchive = new infinity.zip.file();
-myArchive.open('archive.zip', infinity.zip.file.mode.write)
+myArchive.open('archive.zip', infinity.zip.file.mode.write);
 ```
 
 
@@ -554,24 +569,23 @@ myArchive.open('archive.zip', infinity.zip.file.mode.write)
 
 Extends: `Array<{localFileName: string, archiveFileName: string, created: number, modified: number, lastAccess: number, comment: string, crc32: number, size: number}>`
 
-An array containing information about the files inside the archive as file objects
+An array containing information about the files added to the archive as file objects
 
 ### Properties:
 - #### localFileName 
-  >Type: `string`. filename, relative path (location relative to the folder with the used INFINITY.JS executable file) or absolute path to the file to be opened.
+  >Type: `string`. The path of the local file as passed to [add()](#infinity.zip.stream.add_function).
 - #### archiveFileName
   >Type: `string`. The name of the file inside the archive.
 - #### created
-  >Type: `number`. The file creation timestamp.
+  >Type: `number`. The file creation timestamp (Unix timestamp in milliseconds).
 - #### modified
-  >Type: `number`. The timestamp of the last file modification.
+  >Type: `number`. The timestamp of the last file modification (Unix timestamp in milliseconds).
 - #### lastAccess
-  >Type: `number`. The timestamp of the last access to the file.
+  >Type: `number`. The timestamp of the last access to the file (Unix timestamp in milliseconds).
 - #### comment
   >Type: `string`. A comment about the file inside the ZIP-archive.
-
 - #### crc32
-  >Type: `number`. The crc32 hash s for the file.
+  >Type: `number`. The CRC32 checksum of the file.
 - #### size
-  >Type: `number`. The file size.
+  >Type: `number`. The file size in bytes.
 

@@ -8,7 +8,7 @@ Module: none (built-in)
 
 <div class="doc-toc-heading">Enums:</div>
 
-- [fileMode](#infinity.fileMode.fileMode_enum)
+- [fileMode](#infinity.fileMode_enum)
 
 </div>
 
@@ -20,10 +20,12 @@ Module: none (built-in)
 
 ## infinity.fileMode {: #infinity.fileMode_enum .doc-enum}
 
+Used e.g. by the [infinity.stream](infinity.stream.md) constructor. An access mode (`create`, `read`, `write` or `readWrite`) can be combined with a sharing mode (`shareExclusive`, `shareDenyWrite` or `shareDenyNone`) using `|`.
+
 Values:
 
 - create: `65280`
-  >
+  >Creates the file (opened for reading and writing). An existing file is overwritten.
 
 - read: `0`
   >Opens the file for reading only.
@@ -31,12 +33,11 @@ Values:
 - write: `1`
   >Opens the file for writing only.
 
-
 - readWrite: `2`
   >Opens the file for reading and writing.
 
 - exclusive: `4`
-  >Locks the file exclusively (no other processes may open the file for reading or writing).
+  >Combined with `create`: creates the file only if it does not exist yet, fails otherwise.
 
 - shareExclusive: `16`
   >Denies read and write access to all others.
@@ -44,13 +45,15 @@ Values:
 - shareDenyWrite: `32`
   >Denies write access to all others.
 
-- shareDenyNone: `64`
+- shareDenyNone: `64` (Windows), `48` (Linux, macOS)
   >No sharing restrictions.
 
 Example:
 
 ```typescript
-let fileMode = infinity.fileMode.create;
+infinity.loadModule('infinity.stream');
+let fileStream = new infinity.stream('data.bin', infinity.fileMode.create | infinity.fileMode.shareDenyWrite);
+fileStream.free();
 ```
 
 

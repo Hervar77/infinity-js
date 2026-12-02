@@ -17,7 +17,11 @@ Welcome to the INFINITY.JS documentation. Here, we will provide you with an intr
 
 ## Downloads
 
-You can find the INFINITY.JS releases on [GitHub](https://github.com/Hervar77/infinity-js/releases).
+You can find the INFINITY.JS releases on [GitHub](https://github.com/Hervar77/infinity-js/releases). Each release contains the archive `infinity.zip` with the runtime binaries, examples, type definitions (`infinity.d.ts`) and the Visual Studio Code extension.
+
+INFINITY.JS runs on **Windows x64** and **Linux x64** (Ubuntu 24.04 LTS or newer, glibc 2.38 or newer).
+
+The Visual Studio Code extension for debugging INFINITY.JS programs is developed on [GitHub](https://github.com/Hervar77/infinity-vscode-extension), see [Debugging](getting-started/debugging.md).
 
 ## Bug reports
 

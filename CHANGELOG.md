@@ -1,0 +1,248 @@
+# Changelog
+
+All notable changes to the INFINITY.JS runtime. Each GitHub release uses its section as release notes.
+
+Versioning: `3.<release>.<changes>` – every release increases the middle number by one; the last number grows by the
+number of changes in that release and is never reset.
+
+## [Unreleased]
+
+## [3.11.285] – 2026-12-02
+- `infinity.encoding.ansi` is Windows-1252 on every platform (was UTF-8 on Linux) and lossless for all byte values; non-UTF-8 data (automatic detection in `hex.decode`, `url.decode`, `stream.readRawString`, file and JSON loading, HTTP charsets `iso-8859-1`/`windows-1252`) is decoded as Windows-1252 on Linux too
+- Mail parser detects the real charset: text parts without a charset no longer inherit Windows-1252, and text declared as US-ASCII/ISO-8859-1/Windows-1252 that is valid UTF-8 is decoded as UTF-8; raw 8-bit header text (e.g. UTF-8 subjects) is decoded as UTF-8 or Windows-1252
+- New mails, contents and addresses use UTF-8 as default charset (was Windows-1252)
+- IMAP4 client: after a failed command the connection is resynchronized, so the next command no longer reads the remains of the failed response (e.g. after an unsolicited FETCH line from the server); if that is not possible, the connection is closed
+- IMAP4 client: `disconnect()` closes the socket, so the client can `connect()` again
+- `process.start` (Windows): bare program names are searched in `PATH` with `PATHEXT`, `.cmd`/`.bat` files run through `cmd.exe`, starting without `waitfor` works for bare names, programs without a path run in the current directory, line breaks in the output are kept and UTF-8 output is decoded correctly; `exitCode` is 0 when not waiting
+- `process.which` (Windows): names without extension only match with a `PATHEXT` extension (e.g. `npm.cmd`, not the extensionless `npm` script)
+- Errors inside about 330 runtime functions and property setters (e.g. unknown time zones in `infinity.date`, invalid JSON in `memory`/`list`, `iniFile`, `image`, `mail` addresses, file system, `console`, `process`, `service`) are now regular script errors that can be caught with `try`/`catch`; before, they ended the whole script
+- `stream.readNumber()`/`readBoolean()` at the end of a stream return 0/false instead of an undefined value
+- Linux: failing `imap4`/`pop3` retrieve/top/list/uidl, `pdf` and `template.render` calls no longer leave files open, and a failing `event.register`/`event.unregister` no longer leaves the event lock held (which blocked later events)
+- SMTP client: sending authenticates first if `authenticate()` was not called (STARTTLS and login as configured, like Indy's own send); after an error during sending the connection is closed instead of being left in the DATA state; `disconnect()` closes the socket
+- POP3 client: after an aborted `retrieve`/`top`/`list`/`uidl` transfer the connection is closed (the rest of the response would have been read as answer to the next commands); `disconnect()` closes the socket
+- database: document store functions quote table names, query keys and orderBy as identifiers and accept only numbers as ids in get() (SQL injection)
+- database: remove(table, id) no longer raises an access violation after the delete
+- database: find/update/remove queries: "not", "<> null", null values and beginswith/contains with numbers give valid SQL, "="/"<" values are no longer escaped as LIKE patterns, nested groups no longer overwrite the preceding conditions
+- database: BLOB/binary values are no longer cut at the first #0 byte; GUID and VARBINARY columns are supported
+- noSql: capped collections remove the oldest document (lowest id), maxCount 0 means no limit (crashed)
+- noSql: documents with null values work (access violation on get/find/update)
+- noSql: insert/update errors (duplicate id, unique violation, missing collection) no longer crash or corrupt documents and indexes; update by query/id is all or nothing; replacing a document no longer leaks memory
+- noSql: range queries (>, >=) on indexed properties and ids also match when the compare value itself is not stored
+- noSql: find in count mode on an empty collection returns [0]; an offset beyond the end returns []
+- noSql: a failed unique index build no longer leaves a partial index
+- list: exchange() checks the indexes; toArray(index, count) returns the requested range; assign with operator.not removes all matching elements
+- vectordb: search() on a closed namespace returns []; maxItems with deleteStrategy firstId keeps the right ids
+- vectordb: splitText() keeps the text order, no longer doubles separators and no longer exceeds chunkSize
+- fts: add() of a document without indexable words removes the old version; find() with only unknown attributes finds nothing; purge() of an open namespace no longer keeps the purged documents in memory
+- xml: parse() ignores comments, strict mode throws on unclosed elements; stringify() no longer writes top-level attributes into the XML declaration or "#comment" elements
+- http client: the Content-Type/Content-Disposition of a response is no longer sent as request header of the next request (the properties still return the response values after a request)
+- http client: `maxContentLength` values above 2 GB work (were cut to 32 bit)
+- http server: `response.expires` and `response.lastModified` of custom handlers and httpEnvironment methods are sent as Expires/Last-Modified headers (were written to the Date header)
+- http server: an unsupported or `*` Accept-Charset no longer fails the request, the default encoding is used
+- http server: the connection is closed when a request body is rejected unread, so the next keep-alive request no longer breaks
+- http/http2/scgi server: `registerHandler()` on an already registered path replaces the handler (threw EListError); unregistered handlers and types are kept until the server is freed (no dangling references)
+- http/http2/scgi server: rate limits are counted per handler and client (counters were shared by all limited handlers)
+- http/http2/scgi server: service methods with `httpEnvironment: true` return their result via jsonRpc and rest (the body was empty)
+- http/http2/scgi server: method declarations accept the documented key `result` (`return` still works); rest error "Method not found in service" names the service
+- mimeType: ini entries are matched case-insensitively
+- http2 server: HTTP/1.1 (and HTTP/2) responses carry the real status code and the handler headers (Location, Cache-Control, ETag, cookies, Content-Encoding …); urlencoded form fields are parsed for HTTP/1.1 requests
+- http2 server: `broadcastStream()` takes the stream from its first parameter; session `write*`/`disconnect` outside a WebSocket handler throw an error instead of an access violation; onMessage/onBinary scripts may be outside the exe folder
+- template: `vars` and `html` belong to each template object (were shared by all objects of a runtime); `clear()` resets them; `@include … vars(...)` values are HTML encoded only once
+- html: `parser.loadFromFile()` is available under its documented name (`readString` kept as alias); `parser.text` strips control characters
+- session: `algorithm.none` is a regular cookie session in `start()`, `get()` and `remove()`; unsigned JWTs are no longer issued or accepted
+- stream.write() writes the JSON length in UTF-8 bytes: data with non-ASCII characters can be read again with read() (was cut off)
+- stream.writeRawString() writes at the current position and writes the BOM at the beginning of the stream when writeBom is true (was always appended without BOM)
+- stream.readBytes()/readRawString()/readString() return at most the bytes up to the end of the stream (were padded with zero bytes)
+- stream.free() closes the file even if buffered data cannot be written; stream, zip, image and pdf methods after free() throw a clear "already freed" error instead of an access violation
+- zip.file.extract() refuses archive entries that point outside of the target directory (path traversal)
+- zip.file.add() and zip.stream.add() without archive name store only the file name (stored the given path, e.g. "../temp/x.txt")
+- Archives created by zip.stream can be read by zip.file (ZIP64 extra field in the local header)
+- zip.stream.fileList returns the real crc32 and size; missing time stamps are 0 (were 1899-12-30); add()/comment after the archive was read throw an error (were ignored)
+- zip.file properties of a closed archive throw catchable errors (aborted the script)
+- zlib.compress() encodes strings as UTF-8, zlib.extract() detects UTF-8/Windows-1252: characters outside the Windows ANSI code page are kept
+- image.getData() returns the red channel of 24/48-bit images (blue was returned twice); getData/setData/fill support 1- and 4-bit images without memory corruption
+- image.threshold(), colorQuantize() and dither() use the given value/algorithm (only 0/1 worked)
+- new infinity.image(type, …) and setSize() create the given image type (always a standard bitmap before); getThumbnail() copies the thumbnail (double free)
+- image.toneMapping(fattal02) returns false for images smaller than 32 pixels (crashed in FreeImage)
+- pdf: ships pdfium 8.1 (the previous pdfium.dll lacked FPDFText_GetTextObject, so the pdf module could not be used); new infinity.pdf() throws a catchable error if pdfium.dll cannot be loaded or is incompatible (aborted the script)
+- pdf.addImage(stream) works (always failed); pdf.stroke returns a boolean; pdf.addImage(fileName) resolves the path like the other file functions
+- Security: `rsa.verify()`/`rsa.hashAndVerify()` returned `true` for empty data regardless of signature and key; they now return `false`
+- Security: JWT HS256 signatures (`infinity.session`) are compared in constant time
+- `rsa.encrypt()`/`sign()`/`decrypt()`/`generateKeys()` check the OpenSSL results and throw an error (too long data returned "AAAA…", invalid ciphertext an empty string)
+- `random.digits()` returns an evenly distributed number in [0, 1) (was 1 divided by a random 64-bit integer); `random.characters()` supports odd lengths and length 1
+- md5/sha256/sha512 `hash`/`hashFile`/`hashStream` and md5/sha1/sha256/sha512 `hmac` return the real hash for empty input (was an empty string)
+- `quotedPrintable.encodeFile/decodeFile/encodeStream/decodeStream` produce correct output (were garbage); `quotedPrintable.decode()` no longer reads past the end with a trailing `=`
+- `url.decode()` with `%uXXXX` and no encoding no longer crashes (access violation)
+- `date.listTimeZones()` and `date.listAliases()` returned each other's list
+- `regEx.extractList()` is linear instead of quadratic and finds the same matches as `matchList()`/`replace()`
+- Linux: `process.start()` without waitfor starts the process in the background (did nothing); `file.read*` of /proc and /sys files returns the content (was empty); `directory.move()` moves files without an extension and returns false if the source folder remains
+- Windows: `service.stop()` with force waits the given seconds for the terminated process (was milliseconds)
+- Empty command line arguments (`""`) no longer crash the switch parsing
+- mail: attachment files assigned by the script are no longer deleted when the mail is freed, cleared, loaded or reassigned (data loss); temp files of loaded attachments are still deleted
+- mail: .eml files are written without dot-stuffing and lines starting with "." are read as text (only data ending with a "." line is un-stuffed); smtp send dot-stuffs every line starting with "." (lines starting with "." lost a dot, single-part texts ended at a "." line)
+- mail: .eml files with LF line endings are parsed; a line break at a 64 KB read-buffer border no longer joins two lines
+- mail: raw 8-bit display names in address headers are decoded like the subject (UTF-8, otherwise windows-1252)
+- mail: address setters leave the value unchanged on an invalid address; contents with nested items no longer overflow the stack; MIME-Version is written for single-part mails; receivedFrom contains only the IP addresses
+- mail: `multipartType` and `priority.highest` added (the old names `mulitpartType` and `epHighest` still work)
+- imap4/pop3/smtp: encryptMode sslTls requires STARTTLS; the connection no longer falls back to unencrypted login
+- imap4: retrieve/retrievePeek return the message as stored (no final "." line, no doubled dots); unseenMsgs of selectMailbox/examineMailbox is filled; count() is correct after expunge()
+- pop3: list(n)/uidl(n) return the entry of message n; top(n) and top(n, 0) work; the server sends messages correctly dot-stuffed without an extra CRLF, answers -ERR when deleting a deleted message, and keeps a writable session.data across retrieve/top/delete
+- pop3/smtp servers: handler scripts are resolved relative to the script that created the server (paths outside the main script folder work)
+- smtp: verify() without an argument throws a SyntaxError
+- core: read buffer `ReadUntil` (HTTP multipart) no longer loses a byte or misses a terminator at buffer borders
+- `infinity.thread` results containing `null` crashed the `onTerminated` callback and made a following `stop()` hang
+- `onTerminated` callbacks are executed by `infinity.processEvents()` / `thread.stop()` in the thread of the runtime that created the thread; `processEvents()` now also works in thread scripts and in the main script of the Windows service (it threw an error there and callbacks were never delivered)
+- `thread.terminated` is `true` after the thread script failed; the error text no longer leaks memory
+- `infinity.terminated` is `true` inside a thread after `thread.stop()` and inside scheduler tasks during `scheduler.free()` (`free()` hung if a task waited for it)
+- scheduler and memory cursor methods called after `free()` throw a clear error instead of an access violation
+- `infinity.include()`, thread and scheduler scripts accept absolute paths
+- `infinity.include()` ignores other spellings of an already included file (normalized path, case-insensitive on Windows), retries a failed include and restores `infinity.current.file`/`dir` after an include error
+- `infinity.event.register`/`unregister`/`processQueue` in server handler scripts throw a clear error instead of an access violation
+- `infinity.memory.delList` removed substrings (deleting `1` from `[11, 1]`) and left an invalid list after deleting the first element
+- `infinity.memory.addList`/`delList`/`dump` released a `memory.lock()` held by the script
+- `infinity.memory.setMaxSize` works without `setMaxCount`; limits set after entries were added no longer throw a list index error
+- `infinity.memory.cursor.findExact()` added
+- `infinity.service.start(name, waitFor)` ignored `waitFor`
+- `infinity.sendSentryEvent` without level sends `'error'` instead of `'undefined'`
+- mimeType: `.json=application/json` added to `infinity.default.ini`
+- OpenSSL updated from 1.1.1w (end of life) to 3.5 LTS on Windows and Linux (`libcrypto-3-x64.dll`/`libssl-3-x64.dll`, `libcrypto.so.3`/`libssl.so.3`, `openssl.exe`/`openssl`); TLS 1.0 and 1.1 keep working, and data from earlier versions (AES-256 strings and files, RSA keys and signatures, bcrypt hashes) stays readable and valid
+- Linux: Ubuntu 24.04 LTS or newer is required (glibc 2.38 or newer, needed by the shipped OpenSSL 3.5); older distributions are no longer supported
+- TLS clients (HTTP, SMTP, POP3, IMAP4) with `verifyServerCertificate = true` check the certificate against the Windows certificate store and also verify the host name (before only against the OpenSSL default paths, which usually failed on Windows)
+
+## [3.10.185] – 2026-11-30
+- Fixed error in mail parser charset decoding
+- Added IMAP4/POP3 max content length for reading stream
+
+## [3.10.181] – 2026-11-20
+- Fehler in infinity.regEx.Replace behoben
+- Fehler im Mailparser in Zusammenhang mit In-Reply-To Feldern
+
+## [3.10.180] – 2026-11-18
+- FromRuntime löst den JS-Fehler nicht mehr innerhalb des except-Blocks aus. JS_Error springt per longjmp heraus, dadurch gab die RTL unter Linux ihre Exception-Plätze nie frei. Davon gibt es nur 16 pro Thread, danach folgte Runtime-Fehler 231. Beim Beenden kam es außerdem zur Zugriffsverletzung in _Halt0. Neu ist RaisePending(State) nach jedem try..except, umgestellt an 335 Stellen in 30 Units. Mit ClearThread werden die threadvar-Strings beim Thread-Ende aufgeräumt. Fehlermeldungen gehen jetzt über '%s' hinaus, % in Meldungen ist dadurch unschädlich.
+- Die Ausgabe wird nur noch bis zum #0 von fgets gelesen, vorher kam der ganze Puffer samt Resten früherer Zeilen mit. Umgewandelt wird erst am Ende als UTF-8. Der Exit-Code ist jetzt der echte Wert aus pclose statt immer 0.
+- Nach dem Verdichten wird die ID-Liste sortiert, und doppelte IDs werden entfernt. Vorher fand die Binärsuche vorhandene IDs nicht mehr, es entstanden doppelte Einträge, und gelöschte blieben stehen. Beim Öffnen wird jetzt geprüft, ob die IDs streng aufsteigen. Ist das nicht der Fall, wird die Datenbank automatisch neu aufgebaut.
+- /proc/meminfo, /proc/self/status und /proc/uptime werden vollständig gelesen (ReadProcFile). Diese Dateien melden die Größe 0, deshalb hat LoadFromFile nichts gelesen. Am auffälligsten war das bei processMemory.
+- move ersetzt jetzt eine vorhandene Zieldatei wie unter Windows. Dafür nutzt die Runtime libc rename, über Dateisystemgrenzen hinweg Kopieren und Löschen. Vorher scheiterte TFile.Move, wenn das Ziel schon existierte.
+
+## [3.10.175] – 2026-11-18
+- infinity.version, terminate(exitCode?), os.memoryTotal/memoryFree/processMemory/uptime, os.environment(name) und die Korrektur von os.platforms
+- directory.freeSpace(path) und totalSpace(path); Windows über GetDiskFreeSpaceEx, Linux über statvfs
+- process.which(name): sucht in PATH, unter Windows mit den Endungen aus PATHEXT
+- fts.count(ns), vectordb.count(ns), dazu TIFVectorDb.Count ohne gelöschte Plätze
+- infinity.file.getMode(name) und infinity.file.setMode(name, mode).
+- fixed rsa functions
+
+## [3.10.173] – 2026-11-17
+- Fehlerhafter ZIP-Header, den strenge Programme ablehnten
+
+## [3.10.172] – 2026-11-17
+- Session-Cookie SID: Es wird jetzt mit HttpOnly und SameSite=Lax gesetzt. Secure kommt dazu, wenn die Anfrage per HTTPS kam, direkt oder über einen Proxy mit X-Forwarded-Proto: https. Hinter nginx muss dieser Header gesetzt sein. Eure Vorlage in resources/nginx setzt ihn derzeit nicht.
+- Umleitung /web/x?… → /web/x/?…: Der Teil nach dem ? bleibt jetzt erhalten, im SPA-Handler und im Handler für statische Dateien.
+
+## [3.10.171] – 2026-11-02
+- Fixed dead lock in memory storage
+
+## [3.10.168] – 2026-06-15
+- Added Imap4 client
+- Fixed bugs
+
+## [3.10.164] – 2026-05-05
+- Updated MuJS engine to latest version 1.3.9
+- Updated UniDac database components
+- Optimized VectorDB, Fulltext Search
+- Fixed bugs in Mail components
+
+## [3.9.158] – 2026-02-08
+- Updated MuJS engine, optimized performance
+- Updated and completed documentation, including architecture overview, benchmarks etc.
+- Updated VSCode debugger extension to newest packages and VSCode extension API version, fixed debugger errors
+
+## [3.9.157] – 2026-02-07
+- VectorDB and fulltext search optimized heavily
+- Changed from TFileStream to TBufferedFileStream
+- Added use of mapped memory file for Win64 and Linux64 target for faster sequential read
+- Multithreaded parallel search
+- Optional use of IVF (inverted file index) clustering for O(n/k) search instead of O(n) brute-force search
+- Introduced SIMD AVX, AVX2, AVX-512 for vector operations
+
+## [3.8.153] – 2026-01-15
+- Allow custom content type, content text or binary files for response in REST and JSON-RPC requests.
+
+## [3.8.152] – 2026-01-15
+- Fixed issue #5
+
+## [3.8.151] – 2026-01-14
+- Removed UI features
+- Removed win-x86 32bit target
+- Updated MuJS to the latest stable version 1.3.8
+- Added strict data model type checking for REST / JSON-RPC endpoints
+
+ **Breaking changes:** Async mode for HTTP client instances is no longer available due to removed UI features
+
+## [3.7.145] – 2025-06-30
+- Fixed issue with email parser
+
+## [3.6.143] – 2025-01-28
+- Fixed issue with memory cursor valueAsNumber in conjunction with memory increment/decrement
+
+## [3.6.142] – 2024-12-19
+- Fixed issue with service
+
+## [3.5.141] – 2024-10-22
+- Support multipart formdata content from string and stream
+- Backport for simplified wine compatible windows service controller service
+
+## [3.4.139] – 2024-09-05
+- Added support for text and binary blob field handling for infinity.database
+- Setting text blob can be achieved by using db.setParamValue('blob', 'longstringgoeshere')
+- Setting binary blob can be achieved by using with stream db.setParamValue('blob', myStream)
+- Getting text blob by db.result('blob'), same as any string or varchar database field
+- Getting binary blob by db.resultToStream('blob', myStream)
+- Introducing new database function **resultToStream(field: number|string, stream: infinity.stream): void;**
+- Important notice: After using stream supporting functions for queries it can be necessary to reset the stream position pointer!
+
+## [3.3.138] – 2024-07-29
+- added new crypto function hashAndSign(value: string, privateKey: string, algorithm?: infinity.crypto.algorithm): string;
+- added new crypto function hashAndVerify(value: string, publicKey: string, signature: string, algorithm?: infinity.crypto.algorithm): boolean;
+
+## [3.2.136] – 2024-07-25
+- Optional parameter "outputFormat" added to infinity.md5, infinity.sha256 and infinity.sha512 functions
+- Property "logFile" added to http client object, if set to a valid filename, all network traffic will be logged into this file
+
+## [3.1.134] – 2024-07-04
+- PDFium Update 7.3
+- Removed macOS target from project
+- Updated SSL libraries
+- Added vectorDb
+- Fixed issue #3
+
+## [3.0.130] – 2024-02-05
+- PDFium Update 7.2
+- Fixed bug in HTTP Server with empty header requests
+- Allow Response content in HTTP redirect calls
+
+## [3.0.128] – 2023-12-06
+- MuJS Update version 1.3.4
+- Fix XML parse error
+
+## [3.0.126] – 2023-12-05
+- OpenSSL Libraries Update
+- Intel TBB Memory Manager Update
+- Handling for optional parameters in REST API fixed
+- Added new parameter stripNameSpaces in XML parse function
+
+## [3.0.122] – 2023-12-04
+- Further improvements for HTTP & SCGI Server network performance
+
+## [3.0.121] – 2023-08-18
+- Further improvements for REST/JSON-RPC error handling
+
+## [3.0.120] – 2023-08-18
+- Internal change for session ID key from ID to SID. This provides better REST compatibility (cookie name and query parameter are now called SID)
+
+- Improved error handling for REST/JSON-RPC API interfaces. You can now throw an error object or a simple string as before. Example: throw {code: 404, message: 'User not found'};
+
+## [3.0.118] – 2023-07-10
+- NULL value for database query parameter added, example: db.setParamValue('fieldname', null);
+
+## [3.0.117] – 2023-06-29

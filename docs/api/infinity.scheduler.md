@@ -4,6 +4,8 @@ Provides functionality for (CronJob-like) execution timing of scripts, as long a
 
 Module: `infinity.scheduler`
 
+Each due task is executed in its own thread with its own javascript runtime (modules have to be loaded inside the task script). A task is only started if the previous run of the same task (name) has finished; otherwise the run is skipped. Due tasks are only detected while [`processTasks()`](#infinity.scheduler.processTasks_function) is called regularly. Inside a task script, `infinity.terminated` returns the value of the main program; since 3.11 it is also `true` while [`free()`](#infinity.scheduler.free_function) stops the running tasks (before, `free()` blocked forever if a task waited for it).
+
 <div class="doc-toc" markdown="1">
 
 <div class="doc-toc-heading">Classes:</div>
@@ -36,8 +38,8 @@ while(!infinity.terminated){
 task.ts:
 
 ```typescript
-infinity.loadModule('infinity.fileSystem')
-infinity.loadModule('infinity.date')
+infinity.loadModule('infinity.fileSystem');
+infinity.loadModule('infinity.date');
 
 let entry = infinity.date.formatLocal('dd.mm.yyyy - hh:mm:ss', infinity.date.now('Europe/Berlin')) + ': task done\n';
 
@@ -126,10 +128,12 @@ Parameters:
   >The time schedule for the task (see below).
 
 - scriptName: `string`
-  >Filename, relative path (location relative to the folder with the used INFINITY.JS executable file) or absolute path to the script to be executed.
+  >Path of the script to be executed, relative to the main program folder ([`infinity.current.root`](infinity.current.md#infinity.current.root_property)), like for [`infinity.include()`](infinity.md#infinity.include_function).
 
 - priority: [`infinity.scheduler.priority`](#infinity.scheduler.priority_enum), optional
-  >The process priority for the script according to [`infinity.scheduler.priority`](#infinity.scheduler.priority_enum).
+  >The thread priority for the script according to [`infinity.scheduler.priority`](#infinity.scheduler.priority_enum) (default: `normal`). Only supported on Windows, ignored on other platforms.
+
+Throws an error if the `plan` is invalid.
 
 The `plan` parameter follows the format used by unix/linux cronjobs. It consists of several fields separated by a space:
 
@@ -173,7 +177,7 @@ myScheduler.add('testTask', '*/5 1-3 1 1,4,7,10',  'task.js');
 
 ### clear() {: #infinity.scheduler.clear_function .doc-function}
 
-Clears all tasks from the scheduler object instance.
+Clears all tasks from the scheduler object instance. Task runs that are currently executing are not stopped.
 
 Signature:
 ```typescript
@@ -190,7 +194,7 @@ myScheduler.clear();
 
 ### free() {: #infinity.scheduler.free_function .doc-function}
 
-Frees the memory previously occupied by of the INFINITY.JS scheduler object instance.
+Frees the memory previously occupied by the INFINITY.JS scheduler object instance. Sets `infinity.terminated` of the running tasks to `true` and waits until they have finished. The scheduler object must not be used anymore after calling `free()`: its methods throw an error (since 3.11; before, an access violation).
 
 Signature:
 ```typescript
@@ -207,14 +211,12 @@ myScheduler.free();
 
 ### processTasks() {: #infinity.scheduler.processTasks_function .doc-function}
 
-Initializes the check for tasks inside the scheduler object instance and starts the execution of due tasks.
+Checks the tasks of the scheduler object instance and starts the execution of due tasks in separate threads. Returns immediately without waiting for the tasks. Call it regularly (e.g. every 500 milliseconds) in the main loop of your program.
 
 Signature:
 ```typescript
-processTasks(): boolean
+processTasks(): void
 ```
-
-Return type: `boolean`
 
 Example:
 
@@ -229,7 +231,7 @@ while(!infinity.terminated){
 
 ### remove() {: #infinity.scheduler.remove_function .doc-function}
 
-Removes the specified task from the scheduler object instance.
+Removes the specified task from the scheduler object instance. Returns `true` if a task with this name has been found and removed, otherwise `false`. A currently running execution of the task is not stopped.
 
 Signature:
 ```typescript
@@ -260,6 +262,8 @@ myScheduler.remove('testTask');
 
 ## infinity.scheduler.priority {: #infinity.scheduler.priority_enum .doc-enum}
 
+Thread priority of a task. Only supported on Windows.
+
 Values:
 
 - idle: `0`
@@ -274,11 +278,11 @@ Values:
 - normal: `3`
   >Stands for the task having no special prioritizing needs.
 
-- higher: `4`
-  >Stands for the task having priority above `normal` but below `highest`.
+- high: `4`
+  >Stands for the task having priority above `normal` but below `higher`.
 
-- highest: `5`
-  >Stands for the task having priority above `higher` but below `timeCritical`.
+- higher: `5`
+  >Stands for the task having priority above `high` but below `timeCritical`.
 
 - timeCritical: `6`
   >Stands for the task having the highest possible priority.

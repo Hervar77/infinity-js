@@ -7,10 +7,13 @@ This section covers performance characteristics, optimization techniques, and be
 INFINITY.JS is designed for high-performance server applications with:
 
 - **Multi-threaded Architecture**: True parallel execution with isolated MuJS engine instances per thread
-- **Zero-copy Operations**: Efficient memory handling for large data transfers
+- **Script and Bytecode Caching**: Scripts and compiled bytecode are cached, so request scripts don't have to be loaded and compiled again
 - **Native Extensions**: C/C++ and Delphi/Pascal extensions for performance-critical code
-- **Connection Pooling**: Built-in pooling for databases and HTTP connections
-- **HNSW Vector Search**: State-of-the-art approximate nearest neighbor search
+- **Pooling**: Thread pool of the HTTP server and connection pooling for databases
+- **Vector Search**: Exact search or IVF (inverted file) index with SIMD-accelerated vector operations
+
+!!! warning "Measured with an earlier version"
+    The figures on this page and on the [Benchmarks](benchmarks.md) page were measured with an earlier version of INFINITY.JS and have not been verified with the current release. Parts of them describe features that the current runtime doesn't have (e.g. an HNSW index in `infinity.vectordb`). Use them as rough orientation only and measure your own workload.
 
 ## Performance Topics
 
@@ -20,7 +23,7 @@ Comprehensive performance benchmarks for key modules:
 
 - **HTTP Server**: Requests per second, latency, concurrent connections
 - **Database**: Query performance, transaction throughput, connection pooling impact
-- **Vector Database**: HNSW search performance, indexing speed, parameter tuning
+- **Vector Database**: Search performance, indexing speed, parameter tuning
 - **Multi-threading**: Parallel processing speedup and scaling efficiency
 - **Memory**: Allocation, garbage collection, shared memory performance
 
@@ -37,12 +40,12 @@ Each benchmark includes:
 **Thread Pool Sizing:**
 ```typescript
 // CPU-intensive workloads
-let server = new infinity.http.server(false, false, false, false, false,
-    8080, 2048, 8);  // poolSize = CPU cores
+let cpuServer = new infinity.http.server(false, false, false, false, false,
+    8080, 2048, infinity.os.processorCount);  // poolSize = CPU cores
 
 // I/O-intensive workloads
-let server = new infinity.http.server(false, false, false, false, false,
-    8080, 2048, 32);  // poolSize = 2-4× CPU cores
+let ioServer = new infinity.http.server(false, false, false, false, false,
+    8081, 2048, infinity.os.processorCount * 4);  // poolSize = 2-4× CPU cores
 ```
 
 **Enable Compression Selectively:**
@@ -60,11 +63,11 @@ let server = new infinity.http.server(false, false, false, false, false,
 **Use Transactions for Batch Operations:**
 ```typescript
 // Fast: Single transaction for batch
-db.beginTransaction();
+db.startTransaction();
 for (let i = 0; i < 10000; i++) {
     db.execute('INSERT INTO ...');
 }
-db.commitTransaction();
+db.commit();
 // ~12 ms for 10K inserts
 
 // Slow: Auto-commit per operation
@@ -76,9 +79,10 @@ for (let i = 0; i < 10000; i++) {
 
 **Enable Connection Pooling:**
 ```typescript
-db.specificOptions['Pooling'] = true;
-db.specificOptions['MinPoolSize'] = 5;
-db.specificOptions['MaxPoolSize'] = 20;
+// Set before connect()
+db.pooling = true;
+db.minPoolSize = 5;
+db.maxPoolSize = 20;
 ```
 - 5-10× latency reduction
 - Essential for production workloads
@@ -93,14 +97,17 @@ db.execute();
 
 ### Vector Database
 
-**HNSW Parameter Selection:**
+**Index Parameter Selection:**
 
-| Use Case | M | efConstruction | efSearch | Trade-off |
-|----------|---|----------------|----------|-----------|
-| General purpose | 16 | 200 | 10 | Balanced |
-| High accuracy | 32 | 400 | 20 | More memory, slower |
-| Low latency | 8 | 100 | 5 | Less accurate |
-| Large datasets (1M+) | 16 | 200 | 10 | Memory efficient |
+The vector database has no HNSW index. Performance and accuracy are controlled by the parameters of `infinity.vectordb.open()` (see [infinity.vectordb](../api/infinity.vectordb.md)):
+
+| Parameter | Effect |
+|-----------|--------|
+| `ivfEnabled` | `false`: exact search over all vectors (best accuracy, fine for small datasets); `true`: IVF index for large datasets |
+| `ivfNumClusters` | Number of IVF clusters, typically about `sqrt(maxItems)` |
+| `ivfNProbe` | Clusters searched per query (typically 1-10 % of the clusters) - higher is more accurate but slower |
+| `parallelSearchThreads` | Threads per search (typically 1-4) |
+| `dimensions` | Memory and search time grow linearly with the dimensions |
 
 **Batch Vector Additions:**
 ```typescript
@@ -156,6 +163,9 @@ let server = new infinity.http.server(
 ### External Tools
 
 **HTTP Load Testing:**
+
+The release archive contains benchmark tools in `tools/bench`. Other common tools:
+
 ```bash
 # wrk - Modern HTTP benchmarking
 wrk -t12 -c400 -d30s http://localhost:8080/
@@ -190,7 +200,7 @@ Before deploying to production:
 - [ ] **Database**: Connection pooling enabled
 - [ ] **Database**: Transactions used for batch operations
 - [ ] **Database**: Indexes on frequently queried columns
-- [ ] **Vector DB**: HNSW parameters tuned for accuracy/speed trade-off
+- [ ] **Vector DB**: IVF parameters tuned for accuracy/speed trade-off
 - [ ] **Compression**: Enabled for appropriate content types
 - [ ] **Connection Limits**: Set based on expected peak load
 - [ ] **Slow Request Logging**: Enabled to identify bottlenecks
@@ -228,4 +238,4 @@ Typical performance targets for INFINITY.JS applications:
 | Vector search QPS | 200+ | 100K vectors, 384 dims |
 | Thread scaling | 7-8× | 8 cores, CPU-bound work |
 
-Actual performance depends on hardware, workload, and configuration. Always benchmark your specific use case.
+Actual performance depends on hardware, workload, and configuration. These targets have not been verified with the current release. Always benchmark your specific use case.

@@ -14,9 +14,11 @@ Module: `infinity.fileSystem`
 
 - [create](#infinity.directory.create_function)
 - [exists](#infinity.directory.exists_function)
+- [freeSpace](#infinity.directory.freeSpace_function)
 - [list](#infinity.directory.list_function)
 - [move](#infinity.directory.move_function)
 - [remove](#infinity.directory.remove_function)
+- [totalSpace](#infinity.directory.totalSpace_function)
 
 <div class="doc-toc-heading">Enums:</div>
 
@@ -67,7 +69,7 @@ An array of strings.
 
 ## create() {: #infinity.directory.create_function .doc-function}
 
-Creates a directory with the specified name. Returns a boolean value according to success or failure.
+Creates a directory with the specified name, including all missing parent directories. Returns `true` if the directory was created or already exists, otherwise `false`.
 
 Signature:
 ```
@@ -121,9 +123,38 @@ if ( infinity.directory.exists(directory) ) {
 
 ---
 
+## freeSpace() {: #infinity.directory.freeSpace_function .doc-function}
+
+Returns the number of free bytes on the volume containing the specified path that are available to the current process (respecting disk quotas; like the "Available" column of `df`). Returns `-1` if the value cannot be determined (e.g. because the path does not exist).
+
+Signature:
+```
+freeSpace( directory: string ): number
+```
+
+Parameters:
+
+- directory: `string`
+  >A path on the volume to examine.
+
+
+Return type: `number`
+
+Example:
+
+```typescript
+infinity.loadModule('infinity.fileSystem');
+let free = infinity.directory.freeSpace(infinity.current.root);
+if ( free >= 0 && free < 1024 * 1024 * 1024 ) {
+  console.warn('Less than 1 GB free disk space');
+}
+```
+
+---
+
 ## list() {: #infinity.directory.list_function .doc-function}
 
-Returns a [infinity.directory.stringArray](#infinity.directory.stringArray_interface) of contents of the specified directory. Shows only files by default but can be adjusted otherwise through the filter parameter.
+Returns a [infinity.directory.stringArray](#infinity.directory.stringArray_interface) of contents of the specified directory (not recursive). Each entry is the given directory path followed by the entry's name, using `/` as path delimiter. Shows only files that are not hidden, system, read-only or symbolic links by default, but can be adjusted otherwise through the filter parameter. The entries `.` and `..` are never returned.
 
 Signature:
 ```
@@ -136,10 +167,10 @@ Parameters:
   >The directory to look in.
 
 - mask: `string`, optional
-  >A search mask.
+  >A search mask with wildcards (`*`, `?`), e.g. `'*.txt'`. Default: `'*'`.
 
 - filter: [infinity.directory.filter](#infinity.directory.filter_enum), optional
-  >A filter, allowing to specify the type of elements to search for, according to [infinity.directory.filter](#infinity.directory.filter_enum),.
+  >A combination of [infinity.directory.filter](#infinity.directory.filter_enum) flags, allowing to specify the type of elements to search for. Default: `infinity.directory.filter.files`.
 
 
 Return type: [infinity.directory.stringArray](#infinity.directory.stringArray_interface)
@@ -156,7 +187,7 @@ console.debug(directories);
 
 ## move() {: #infinity.directory.move_function .doc-function}
 
-Moves the specified directory or its contents to the specified location.
+Moves all files and subdirectories of the source directory into the target directory and then removes the source directory. The target directory (including missing parent directories) is created if necessary; existing files in it are overwritten. Returns `false` if the target directory could not be created or any element could not be moved.
 
 Signature:
 ```
@@ -169,7 +200,7 @@ Parameters:
   >The path to the source directory.
 
 - dstDirectory: `string`
-  >The path to the target directory. Will receive the contents of the source directory, unless the name of the source directory is as well specified inside this path.
+  >The path to the target directory, which receives the contents of the source directory. To keep the name of the source directory, include it at the end of this path.
 
 
 Return type: `boolean`
@@ -187,7 +218,7 @@ if ( infinity.directory.move('c:/tmp/toBeMoved', 'c:/tmp/toHold/toBeMoved') ) {
 
 ## remove() {: #infinity.directory.remove_function .doc-function}
 
-Removes the specified directory, if it is empty.
+Removes the specified directory, if it is empty (or including its contents, if `recursive` is `true`). Returns `false` if the directory does not exist or could not be removed.
 
 Signature:
 ```
@@ -200,7 +231,7 @@ Parameters:
   >The path of the directory to remove. If the directory has contents, it will not be deleted and the function will return `false`, unless the parameter `recursive` is set to `true`.
 
 - recursive: `boolean`, optional
-  >Whether to remove the directory and all its contents, including any subdirectories and files.
+  >Whether to remove the directory and all its contents, including any subdirectories and files. Default: `false`.
 
 
 Return type: `boolean`
@@ -214,6 +245,36 @@ if ( infinity.directory.remove('c:/tmp/toBeDeleted/') ) {
 }
 ```
 
+---
+
+## totalSpace() {: #infinity.directory.totalSpace_function .doc-function}
+
+Returns the total size in bytes of the volume containing the specified path. Returns `-1` if the value cannot be determined (e.g. because the path does not exist).
+
+Signature:
+```
+totalSpace( directory: string ): number
+```
+
+Parameters:
+
+- directory: `string`
+  >A path on the volume to examine.
+
+
+Return type: `number`
+
+Example:
+
+```typescript
+infinity.loadModule('infinity.fileSystem');
+let total = infinity.directory.totalSpace(infinity.current.root);
+let free = infinity.directory.freeSpace(infinity.current.root);
+if ( total > 0 && free >= 0 ) {
+  console.debug('Disk usage: ' + Math.round((total - free) / total * 100) + '%');
+}
+```
+
 
 
 ---
@@ -224,28 +285,30 @@ if ( infinity.directory.remove('c:/tmp/toBeDeleted/') ) {
 
 ## infinity.directory.filter {: #infinity.directory.filter_enum .doc-enum}
 
+Flags for [list()](#infinity.directory.list_function), combinable with `|`. `files` and `directories` select the element types to return. `hidden`, `system`, `readOnly` and `symLink` don't restrict the result to such elements, but additionally include them; without these flags, such elements are excluded.
+
 Values:
 
 - none: `0`
-  >No filter (show all).
+  >No filter (show all elements, including hidden, system, read-only elements and symbolic links).
 
 - files: `1`
-  >To show only files.
+  >Include files.
 
 - directories: `2`
-  >To show only directories.
+  >Include directories.
 
 - hidden: `4`
-  >To show only hidden elements.
+  >Include hidden elements.
 
 - system: `8`
-  >To show only system elements.
+  >Include system elements.
 
 - readOnly: `16`
-  >To show only read-only elements.
+  >Include read-only elements.
 
 - symLink: `32`
-  >To show only symbolic links.
+  >Include symbolic links.
 
 Example:
 

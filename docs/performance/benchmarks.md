@@ -2,6 +2,9 @@
 
 This section provides performance benchmarks and testing methodologies for key INFINITY.JS modules. These benchmarks help you understand expected performance characteristics and optimize your applications.
 
+!!! warning "Measured with an earlier version"
+    The results on this page were measured with an earlier version of INFINITY.JS on the reference system below and have not been verified with the current release. In particular, the vector database sections refer to an HNSW index with the parameters `M`, `efConstruction` and `efSearch`, which the current `infinity.vectordb` module doesn't have (it offers exact search and an IVF index). The code samples have been updated to the current API. Treat all numbers as rough orientation and measure your own workload, e.g. with the tools in `tools/bench` of the release archive.
+
 ## Benchmark Environment
 
 All benchmarks were conducted on the following reference system unless otherwise noted:
@@ -141,14 +144,14 @@ function benchmarkQueries(iterations: number): void {
 
         // Benchmark: INSERT
         let startTime = Date.now();
-        db.beginTransaction();
+        db.startTransaction();
         for (let i = 0; i < iterations; i++) {
             db.sql = 'INSERT INTO benchmark_test (data, value) VALUES (:data, :value)';
             db.setParamValue('data', 'test data ' + i);
             db.setParamValue('value', i);
             db.execute();
         }
-        db.commitTransaction();
+        db.commit();
         let insertTime = Date.now() - startTime;
         console.info(`INSERT: ${iterations} rows in ${insertTime}ms (${(iterations / insertTime * 1000).toFixed(0)} ops/sec)`);
 
@@ -165,14 +168,14 @@ function benchmarkQueries(iterations: number): void {
 
         // Benchmark: UPDATE
         startTime = Date.now();
-        db.beginTransaction();
+        db.startTransaction();
         for (let i = 0; i < iterations / 10; i++) {
             db.sql = 'UPDATE benchmark_test SET value = :value WHERE id = :id';
             db.setParamValue('value', i * 2);
             db.setParamValue('id', i);
             db.execute();
         }
-        db.commitTransaction();
+        db.commit();
         let updateTime = Date.now() - startTime;
         console.info(`UPDATE: ${iterations / 10} rows in ${updateTime}ms (${(iterations / 10 / updateTime * 1000).toFixed(0)} ops/sec)`);
 
@@ -244,11 +247,11 @@ function benchmarkTransactions(): void {
 
         // WITH transaction
         start = Date.now();
-        db.beginTransaction();
+        db.startTransaction();
         for (let i = 0; i < 1000; i++) {
             db.execute('INSERT INTO test VALUES (' + i + ')');
         }
-        db.commitTransaction();
+        db.commit();
         console.info('Transaction: ' + (Date.now() - start) + 'ms');
 
         db.disconnect();
@@ -267,6 +270,9 @@ function benchmarkTransactions(): void {
 
 ### Search Performance (HNSW Index)
 
+!!! warning "Outdated"
+    The HNSW results and the HNSW parameter tuning below don't apply to the current `infinity.vectordb` module, which has no HNSW index. They are kept for reference only.
+
 Testing semantic search operations with various vector dimensions and dataset sizes.
 
 #### Benchmark Code
@@ -280,18 +286,19 @@ function benchmarkVectorSearch(): void {
     const datasetSize = 100000;
     const queryCount = 1000;
 
-    // Open vector database
+    // Open vector database (current API; the results below were measured
+    // with an earlier HNSW based version, see the note at the top of this page)
     infinity.vectordb.open(
         'benchmark',
         dimensions,
-        datasetSize,
-        16,      // M parameter
-        0.3,     // level multiplier
-        true,    // useHnsw
-        infinity.vectordb.deleteStrategy.markDeleted,
-        true,    // storeVectors
-        200,     // efConstruction
-        10       // efSearch
+        datasetSize,  // maxItems
+        4,            // parallelSearchThreads
+        0.3,          // compactThreshold
+        true,         // normalize
+        infinity.vectordb.deleteStrategy.firstId,
+        true,         // ivfEnabled
+        316,          // ivfNumClusters (~ sqrt(datasetSize))
+        10            // ivfNProbe
     );
 
     console.info('Adding vectors...');
@@ -407,7 +414,7 @@ Testing performance scaling with multiple worker threads.
 // benchmark-threading.ts
 infinity.loadModule('infinity.thread');
 
-function cpuIntensiveWork(iterations: number): void {
+function cpuIntensiveWork(iterations: number): number {
     let result = 0;
     for (let i = 0; i < iterations; i++) {
         result += Math.sqrt(i) * Math.sin(i) * Math.cos(i);
@@ -463,7 +470,11 @@ function benchmarkMemory(): void {
     let start = Date.now();
     let arrays = [];
     for (let i = 0; i < 100000; i++) {
-        arrays.push(new Array(100).fill(i));
+        let a = new Array(100);
+        for (let j = 0; j < 100; j++) {
+            a[j] = i;  // Array.prototype.fill() is not part of ES5
+        }
+        arrays.push(a);
     }
     console.info('Array allocation: ' + (Date.now() - start) + 'ms');
 
@@ -572,6 +583,9 @@ console.info('Read 100K strings: ' + (Date.now() - start) + 'ms');
 
 ### Vector Database Optimization
 
+!!! warning "Outdated"
+    Points 1 and 4 refer to the former HNSW index. With the current module, tune `ivfEnabled`, `ivfNumClusters`, `ivfNProbe` and `parallelSearchThreads` instead (see [Performance](index.md#vector-database)). Memory for the vectors is about `dimensions × 4 bytes` per vector (32-bit floats) plus index overhead.
+
 1. **Choose appropriate HNSW parameters:**
    - Start with M=16, efConstruction=200
    - Increase M for better recall (uses more memory)
@@ -641,6 +655,9 @@ iotop -p $(pgrep infinity)
 ```
 
 **HTTP Load Testing:**
+
+The release archive contains benchmark tools in `tools/bench`. Other common tools:
+
 ```bash
 # wrk - Modern HTTP benchmarking tool
 wrk -t12 -c400 -d30s http://localhost:8080/

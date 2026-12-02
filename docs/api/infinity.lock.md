@@ -1,8 +1,12 @@
 ﻿# infinity.lock
 
-Provides functionality for locking a namespace in memory for reading and writing.
+Provides named read/write locks for synchronizing access to shared resources (e.g. values in [`infinity.memory`](infinity.memory.md)) between the main program, threads and scheduler tasks.
 
 Module: none (built-in)
+
+A lock is identified by an arbitrary, non-empty name; it is created on first use and is shared by all runtimes (main program, threads, HTTP handlers, ...) of the INFINITY.JS instance. The lock names are independent of `infinity.memory` namespaces: locking a name does not lock anything by itself, all code accessing the protected resource has to use the same lock name.
+
+Every `beginRead()` must be followed by exactly one `endRead()` and every `beginWrite()` by exactly one `endWrite()` with the same name, preferably in a `try`/`finally` block. Locks are not reentrant: do not call `beginRead()` or `beginWrite()` again for a name the current thread already holds, this may block forever. On Windows, several readers may hold a lock at the same time; on Linux, read locks are exclusive as well.
 
 <div class="doc-toc" markdown="1">
 
@@ -115,7 +119,7 @@ Console output:
 
 ## beginRead() {: #infinity.lock.beginRead_function .doc-function}
 
-Locks the specified namespace in memory for reading.
+Acquires the lock with the specified name for reading. Blocks until no other thread holds the lock for writing.
 
 Signature:
 ```
@@ -125,7 +129,7 @@ beginRead( nameSpace: string ): void
 Parameters:
 
 - nameSpace: `string`
-  >The namespace to be locked.
+  >The name of the lock (must not be empty).
 
 
 Example:
@@ -138,7 +142,7 @@ infinity.lock.beginRead('myNameSpace');
 
 ## beginWrite() {: #infinity.lock.beginWrite_function .doc-function}
 
-Locks the specified namespace in memory for writing.
+Acquires the lock with the specified name exclusively for writing. Blocks until no other thread holds the lock.
 
 Signature:
 ```
@@ -148,22 +152,29 @@ beginWrite( nameSpace: string ): boolean
 Parameters:
 
 - nameSpace: `string`
-  >The namespace to be locked.
+  >The name of the lock (must not be empty).
 
 
 Return type: `boolean`
 
+Always returns `true` once the lock has been acquired.
+
 Example:
 
 ```typescript
-if ( infinity.lock.beginWrite('myNameSpace') ) {}
+infinity.lock.beginWrite('myNameSpace');
+try {
+  // modify the shared resource
+} finally {
+  infinity.lock.endWrite('myNameSpace');
+}
 ```
 
 ---
 
 ## endRead() {: #infinity.lock.endRead_function .doc-function}
 
-Unlocks the specified namespace in memory for reading.
+Releases a read lock acquired with [`beginRead()`](#infinity.lock.beginRead_function).
 
 Signature:
 ```
@@ -173,7 +184,7 @@ endRead( nameSpace: string ): void
 Parameters:
 
 - nameSpace: `string`
-  >The namespace to be unlocked.
+  >The name of the lock (must not be empty).
 
 
 Example:
@@ -186,7 +197,7 @@ infinity.lock.endRead('myNameSpace');
 
 ## endWrite() {: #infinity.lock.endWrite_function .doc-function}
 
-Unlocks the specified namespace in memory for writing.
+Releases a write lock acquired with [`beginWrite()`](#infinity.lock.beginWrite_function).
 
 Signature:
 ```
@@ -196,7 +207,7 @@ endWrite( nameSpace: string ): void
 Parameters:
 
 - nameSpace: `string`
-  >The namespace to be unlocked.
+  >The name of the lock (must not be empty).
 
 
 Example:

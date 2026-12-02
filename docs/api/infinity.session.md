@@ -1,6 +1,10 @@
 ﻿# infinity.session
 
-Provides functionality for storing authentification information in session data. It supports the JSON Web Token standard, employing the HS256 and RS256 signing algorithms. When starting a session within an HTTP request or API handler, INFINITY.JS will automatically return a cookie called `ID` in the response headers and will also automatically handle that cookie in subsequent requests and be able to restore the session from that ID. If you don't want to rely on the cookie, you can also send the session ID in the HTTP `Authorization: Bearer` header, passing the session ID in as a bearer token. A third alternative is to pass the session ID as a query parameter called `id` in an HTTP request.
+Provides functionality for storing authentification information in session data. It supports the JSON Web Token standard, employing the HS256 and RS256 signing algorithms.
+
+Session data is always an object that must contain a non-empty string property `id` (the property name is not case-sensitive), which is used as the session ID. When starting a session within an HTTP request handler (a `custom` handler script or a service method registered with `httpEnvironment: true`), INFINITY.JS will automatically return a cookie called `SID` in the response headers and will also automatically handle that cookie in subsequent requests and be able to restore the session from that ID. If you don't want to rely on the cookie, you can also send the session ID in the HTTP `Authorization: Bearer` header, passing the session ID in as a bearer token. A third alternative is to pass the session ID as a query parameter called `SID` in an HTTP request. JWT sessions (see [algorithm](#infinity.session.algorithm_enum)) are not stored in a cookie; the token is expected in the `Authorization: Bearer` header or in a query parameter called `JWT`.
+
+The functions [get()](#infinity.session.get_function), [getId()](#infinity.session.getId_function), [start()](#infinity.session.start_function) and [remove()](#infinity.session.remove_function) use the request context of the script they are called in. Outside of a request context (e.g. in the main script), [get()](#infinity.session.get_function) and [getId()](#infinity.session.getId_function) return `undefined`.
 
 Module: `infinity.session`
 
@@ -23,6 +27,7 @@ Module: `infinity.session`
 - [flushExpired](#infinity.session.flushExpired_function)
 - [get](#infinity.session.get_function)
 - [getDataList](#infinity.session.getDataList_function)
+- [getId](#infinity.session.getId_function)
 - [getIdList](#infinity.session.getIdList_function)
 - [put](#infinity.session.put_function)
 - [remove](#infinity.session.remove_function)
@@ -31,58 +36,28 @@ Module: `infinity.session`
 <div class="doc-toc-heading">Enums:</div>
 
 - [algorithm](#infinity.session.algorithm_enum)
+- [authKind](#infinity.session.authKind_enum)
 
 </div>
 
 
-Example:
+Example (script of a `custom` handler):
 
 ```typescript
 infinity.loadModule('infinity.session');
 infinity.loadModule('infinity.crypto');
 
-infinity.session.expires = 60;
-infinity.session.secret = 'session secret';
+infinity.session.expires = 3600;
 
+let session: any = infinity.session.get();
 
-class sessionData {
-
-  public id: string;
-  public userId: number;
-  public userName: string;
-  public name: string;
-
-  public constructor()
-  public constructor(id: string)
-  public constructor(id: string, userId: number, userName: string, name: string)
-  public constructor(id?: string, userId?: number, userName?: string, name?: string) {
-
-    this.id = id || '';
-    this.userId = userId || 0;
-    this.userName = userName || '';
-    this.name = name || '';
-
-  }
-
+if (!session) {
+  session = {id: infinity.random.characters(32), userId: 1, userName: 'tf'};
+  infinity.session.start(session); // sets the SID cookie in the response
 }
 
-
-function login(userId: number, userName: string, name: string): sessionData {
-
-  let session: any = infinity.session.get();
-
-  if (session)
-    return session;
-  else {
-    let session = new sessionData(infinity.sha256.generateUniqueId(), userId, userName, name);
-    console.debug(infinity.session.start(session));
-
-    return session;
-  }
-
-}
-
-login(1, 'tf', 'Tobias Frie');
+infinity.http.response.contentType = 'application/json';
+infinity.http.response.contentText = JSON.stringify(session);
 ```
 
 ---
@@ -115,7 +90,7 @@ An array containing strings.
 
 ## clear() {: #infinity.session.clear_function .doc-function}
 
-Clears the session storage.
+Removes all sessions from the session storage.
 
 Signature:
 ```
@@ -133,7 +108,7 @@ infinity.session.clear();
 
 ## exists() {: #infinity.session.exists_function .doc-function}
 
-Reports whether a session with the specified ID is present inside the session storage. Does not consider expiration settings. INFINITY.JS will automatically look for a session ID in the `ID` cookie, `id` query parameter or `Authorization: Bearer` header of an HTTP request. If it finds a valid session ID, it will return `true`. If it doesn't find a session ID or there is no session by that ID, then it will return `false`.
+Reports whether a session with the specified ID is present inside the session storage. Does not consider expiration settings (expired sessions are only removed by [flushExpired()](#infinity.session.flushExpired_function)).
 
 Signature:
 ```
@@ -161,7 +136,7 @@ if ( infinity.session.exists(id) ) {
 
 ## flushExpired() {: #infinity.session.flushExpired_function .doc-function}
 
-Removes expired sessions from the session storage.
+Removes expired sessions (sessions that have not been accessed for more than [`expires`](#infinity.session.expires_property) seconds) from the session storage and returns the data of the removed sessions. The check is performed at most every 10 seconds; calls within 10 seconds after the last check return an empty array.
 
 Signature:
 ```
@@ -181,7 +156,7 @@ let x = infinity.session.flushExpired();
 
 ## get() {: #infinity.session.get_function .doc-function}
 
-Returns an existing session. Does not consider expiration settings. INFINITY.JS will automatically look for a session ID in the `ID` cookie, `id` query parameter or `Authorization: Bearer` header of an HTTP request. If it finds a valid session ID, it will return the session data. If it doesn't find a session ID or there is no session by that ID, then it will return `undefined`.
+Returns the data of the session of the current request and updates the last access time of the session. Does not consider expiration settings. In an HTTP request context, INFINITY.JS will automatically look for a session ID in the `Authorization: Bearer` header, the `SID` cookie or the `SID` query parameter (in this order). If it finds a valid session ID, it will return the session data. If it doesn't find a session ID or there is no session by that ID, then it will return `undefined`. In a WebSocket or TCP connection context (e.g. `infinity.http2` message scripts), the session of the connection is returned. Outside of a request context, `undefined` is returned.
 
 Signature:
 ```
@@ -191,7 +166,7 @@ get( algorithm?: infinity.session.algorithm, checkIfSessionExists?: boolean ): o
 Parameters:
 
 - algorithm: [`infinity.session.algorithm`](#infinity.session.algorithm_enum), optional
-  >If this is set to one of the JWT algorithms, then the session ID will contain actual session data, so that sessions can be shared across servers in a distributed server environment.
+  >Only in HTTP request contexts. If this parameter is given, the session is read from a JSON Web Token in the `Authorization: Bearer` header or the `JWT` query parameter, which is verified with the given algorithm and the [`secret`](#infinity.session.secret_property). The token contains the actual session data, so that sessions can be shared across servers in a distributed server environment.
 
 
 - checkIfSessionExists: `boolean`, optional, default: `true`
@@ -229,6 +204,32 @@ let sessionData = infinity.session.getDataList();
 
 ---
 
+## getId() {: #infinity.session.getId_function .doc-function}
+
+Returns the session ID sent with the current HTTP request in the specified way (an empty string if no session ID was sent that way). Does not check whether the session exists. Outside of an HTTP request context, `undefined` is returned.
+
+Signature:
+```
+getId( authKind: infinity.session.authKind ): string
+```
+
+Parameters:
+
+- authKind: [`infinity.session.authKind`](#infinity.session.authKind_enum)
+  >Where to read the session ID from: `Authorization: Bearer` header, `SID` cookie or `SID` query parameter.
+
+
+Return type: `string`
+
+Example:
+
+```typescript
+infinity.loadModule('infinity.session');
+let id = infinity.session.getId(infinity.session.authKind.cookie);
+```
+
+---
+
 ## getIdList() {: #infinity.session.getIdList_function .doc-function}
 
 Returns the IDs out of all stored sessions as a [`stringArray`](#infinity.session.stringArray_interface).
@@ -251,7 +252,7 @@ let sessionIds = infinity.session.getIdList();
 
 ## put() {: #infinity.session.put_function .doc-function}
 
-Replaces the data stored in a session with the provided data, if the session IDs are indentical.
+Replaces the data of the session whose ID matches the `id` property of the provided data and updates the last access time of the session. Does nothing if no such session exists. Throws an error if the data has no `id` property.
 
 Signature:
 ```
@@ -261,7 +262,7 @@ put( sessionData: object ): void
 Parameters:
 
 - sessionData: `object`
-  >Data to serve as the replacement.
+  >Data to serve as the replacement. Must contain the `id` property of the session.
 
 
 Example:
@@ -276,7 +277,7 @@ infinity.session.put({'id': sessionId, 'name': 'OtherName'});
 
 ## remove() {: #infinity.session.remove_function .doc-function}
 
-Removes the session with the specified ID from the session storage.
+Removes a session from the session storage. If an ID is given, the session with this ID is removed. Otherwise the session of the current request (HTTP request, WebSocket or TCP connection) is removed. In an HTTP request context, the `SID` cookie is cleared in the response.
 
 Signature:
 ```
@@ -286,10 +287,10 @@ remove( id?: string, algorithm?: infinity.session.algorithm ): void
 Parameters:
 
 - id: `string`, optional
-  >Removes the session with the specified ID.
+  >Removes the session with the specified ID. Pass an empty string or `undefined` to remove the session of the current request.
 
 - algorithm: [`infinity.session.algorithm`](#infinity.session.algorithm_enum), optional
-  >The algorithm for signing the JSON Web Token.
+  >Only in HTTP request contexts and without `id`: removes the session referenced by the JSON Web Token of the request, verified with this algorithm.
 
 
 Example:
@@ -303,7 +304,12 @@ infinity.session.remove();
 
 ## start() {: #infinity.session.start_function .doc-function}
 
-Starts a session with the provided data and returns the session ID, provided inside the data object. The data must come inside an object and contain at least an ID property.
+Starts a session with the provided data (or replaces the data of an existing session with the same ID) and returns the session ID. The data must come inside an object and contain a non-empty string property `id`, otherwise an error is thrown.
+
+- In an HTTP request context without `algorithm`: the `id` of the data is used as session ID and the `SID` cookie is set in the response (expires after one day).
+- In an HTTP request context with `algorithm`: the session is stored under the `id` of the data and a signed JSON Web Token containing the session data is returned instead of the ID (no cookie is set).
+- In a WebSocket or TCP connection context: the session ID is derived from the connection.
+- Outside of a request context: the `id` of the data is used as session ID.
 
 Note: when starting a session using the `start` function, this session will not be returned by the `get` function until the next client request. The `infinity.session.get` method fetches the session from cookie, query parameter or request header data and this will only be available after the client has received the session ID and included it in its next request.
 
@@ -315,10 +321,10 @@ start( data: object, algorithm?: infinity.session.algorithm ): string
 Parameters:
 
 - data: `object`
-  >An object containing session data.
+  >An object containing session data, including the `id` property.
 
 - algorithm: [`infinity.session.algorithm`](#infinity.session.algorithm_enum), optional
-  >The algorithm for signing the JSON Web Token.
+  >Only in HTTP request contexts: the algorithm for signing the JSON Web Token.
 
 
 Return type: `string`
@@ -342,7 +348,7 @@ let sessionId = infinity.session.start({'id': '123', 'name': 'TestName'});
 
 Type: `number`
 
-Specifies, how many seconds a session should be considered as valid.
+Specifies, how many seconds after its last access a session should be considered as valid (used by [flushExpired()](#infinity.session.flushExpired_function)). Default: `60`.
 
 ---
 
@@ -350,7 +356,7 @@ Specifies, how many seconds a session should be considered as valid.
 
 Type: `string`
 
-Used during hash creation.
+The key used to sign and verify JSON Web Token sessions (HMAC key for `hs256`, RSA key for `rs256`). Default: `''`.
 
 
 
@@ -365,7 +371,7 @@ Used during hash creation.
 Values:
 
 - none: `0`
-  >Regular, non-distributed session (without storing session data inside the session token).
+  >Regular, non-distributed session (without storing session data inside the session token). Passing `none` to [start()](#infinity.session.start_function), [get()](#infinity.session.get_function) or [remove()](#infinity.session.remove_function) is the same as omitting the algorithm (up to 3.10, `start()` returned an unsigned JWT and `get()` accepted unsigned tokens).
 
 
 - hs256: `1`
@@ -381,6 +387,28 @@ Example:
 ```typescript
 infinity.loadModule('infinity.session');
 let algorithm = infinity.session.algorithm.hs256;
+```
+
+---
+
+## infinity.session.authKind {: #infinity.session.authKind_enum .doc-enum}
+
+Values:
+
+- bearer: `0`
+  >The session ID is sent in the `Authorization: Bearer` HTTP-header.
+
+- cookie: `1`
+  >The session ID is sent in the `SID` cookie.
+
+- queryParam: `2`
+  >The session ID is sent in the `SID` query parameter.
+
+Example:
+
+```typescript
+infinity.loadModule('infinity.session');
+let authKind = infinity.session.authKind.cookie;
 ```
 
 

@@ -1,6 +1,6 @@
 ﻿# infinity.http
 
-Povides HTTP client and server functionality.
+Provides HTTP client and server functionality.
 
 Module: `infinity.http`
 
@@ -119,13 +119,13 @@ sequenceDiagram
 
 **Connection Queue:**
 - Thread-safe FIFO queue holding incoming connections
-- Maximum size controlled by `maxConnections` parameter
+- Maximum number of simultaneous connections controlled by `maxConnections` parameter (`0` = unlimited)
 - Connections wait here until a worker thread becomes available
 - Prevents resource exhaustion during traffic spikes
 
 **Worker Thread Pool:**
 - Pre-allocated pool of threads ready to process requests
-- Pool size controlled by `poolSize` parameter
+- Pool size controlled by `poolSize` parameter (if `poolSize` is `0`, no thread pool is used and a new thread is created for each connection)
 - Each worker thread contains:
   - **Independent JavaScript Engine**: Complete MuJS runtime instance
   - **Isolated Runtime Context**: Separate memory space per thread
@@ -145,10 +145,10 @@ sequenceDiagram
 
 | Parameter | Description | Default | Impact |
 |-----------|-------------|---------|--------|
-| `maxConnections` | Maximum simultaneous connections | 1024 | Controls connection queue size; connections beyond this limit are rejected |
-| `poolSize` | Number of worker threads | 64 | Determines concurrency; more threads = more parallel requests but higher memory usage |
-| `maxContentLength` | Maximum request body size (bytes) | 1MB | Protects against memory exhaustion from large payloads |
-| `slowRequestTime` | Log threshold for slow requests (seconds) | 5.0 | Helps identify performance bottlenecks |
+| `maxConnections` | Maximum simultaneous connections | 0 (unlimited) | Connections beyond this limit are rejected |
+| `poolSize` | Number of worker threads | 0 (no thread pool, one thread per connection) | Determines concurrency; more threads = more parallel requests but higher memory usage |
+| `maxContentLength` | Maximum request body size (bytes) | 104857600 (100 MB), `0` = unlimited | Protects against memory exhaustion from large payloads |
+| `slowRequestTime` | Log threshold for slow requests (seconds) | 0 (disabled) | Helps identify performance bottlenecks |
 
 **Performance Considerations:**
 
@@ -207,17 +207,15 @@ let server = new infinity.http.server(
 
 <div class="doc-toc-heading">Interfaces:</div>
 
-- [arrayResponseEvent](#infinity.http.arrayResponseEvent_interface)
 - [cookiesArray](#infinity.http.cookiesArray_interface)
 - [filesArray](#infinity.http.filesArray_interface)
 - [formDataArray](#infinity.http.formDataArray_interface)
+- [headerArray](#infinity.http.headerArray_interface)
 - [methodArray](#infinity.http.methodArray_interface)
-- [noResponseEvent](#infinity.http.noResponseEvent_interface)
-- [objectResponseEvent](#infinity.http.objectResponseEvent_interface)
 - [paramArray](#infinity.http.paramArray_interface)
 - [rangeArray](#infinity.http.rangeArray_interface)
 - [stringArray](#infinity.http.stringArray_interface)
-- [stringResponseEvent](#infinity.http.stringResponseEvent_interface)
+- [typesArray](#infinity.http.typesArray_interface)
 - [valuesArray](#infinity.http.valuesArray_interface)
 
 </div>
@@ -234,10 +232,13 @@ let server = new infinity.http.server(
 
 Allows for your instance of INFINITY.JS to act as an http-client. Lets you send requests and receive data.
 
+All request methods work synchronously: they block until the response has been received. After each request, the properties `responseCode`, `responseText`, `contentType`, `contentDisposition` and `contentLength` of the client instance contain the values of the last response (`responseCode` and `responseText` are set even if the request fails with an exception). Redirects are followed automatically (up to 3) and cookies are kept between requests of the same instance.
+
 <div class="doc-toc" markdown="1">
 
 **Properties:**
 
+- [accept](#infinity.http.client.accept_property)
 - [allowUnsafeLegacyRenegotiation](#infinity.http.client.allowUnsafeLegacyRenegotiation_property)
 - [authMode](#infinity.http.client.authMode_property)
 - [charset](#infinity.http.client.charset_property)
@@ -250,6 +251,7 @@ Allows for your instance of INFINITY.JS to act as an http-client. Lets you send 
 - [handleProtocolErrorContent](#infinity.http.client.handleProtocolErrorContent_property)
 - [lastModified](#infinity.http.client.lastModified_property)
 - [location](#infinity.http.client.location_property)
+- [logFile](#infinity.http.client.logFile_property)
 - [maxContentLength](#infinity.http.client.maxContentLength_property)
 - [password](#infinity.http.client.password_property)
 - [proxyPort](#infinity.http.client.proxyPort_property)
@@ -312,11 +314,19 @@ console.debug(html);
 
 ---
 
+### accept {: #infinity.http.client.accept_property .doc-property}
+
+Type: `string`
+
+Gets or sets the `Accept` request header value. Default: `''` (no `Accept` header is sent, which servers treat like `*/*`).
+
+---
+
 ### allowUnsafeLegacyRenegotiation {: #infinity.http.client.allowUnsafeLegacyRenegotiation_property .doc-property}
 
 Type: `boolean`
 
-Allows the deprecated ssl unsafe legacy renegotiation. This should be avoided and the server's ssl version should be fixed, instead. If that is not possible, then this option can be used to let the http client establish a connection nonetheless.
+Allows the deprecated ssl unsafe legacy renegotiation. This should be avoided and the server's ssl version should be fixed, instead. If that is not possible, then this option can be used to let the http client establish a connection nonetheless. Default: `false`.
 
 ---
 
@@ -324,15 +334,15 @@ Allows the deprecated ssl unsafe legacy renegotiation. This should be avoided an
 
 Type: [`infinity.http.client.authMode`](#infinity.http.client.authMode_enum)
 
-Specifies the authentification mode for the connection to the server.
+Specifies the authentification mode for the connection to the server. The [`username`](#infinity.http.client.username_property) and [`password`](#infinity.http.client.password_property) properties are only sent if this is set to `basic` or `digest`. Default: `none`.
 
 ---
 
 ### charset {: #infinity.http.client.charset_property .doc-property}
 
-Type: [`infinity.http.client.charset`](#infinity.http.client.charset_enum)
+Type: `string`
 
-Gets or sets the `charset` value of the `content-type` header.
+Gets or sets the `charset` value of the `Content-Type` request header. Default: `''`.
 
 ---
 
@@ -340,7 +350,7 @@ Gets or sets the `charset` value of the `content-type` header.
 
 Type: `string`
 
-Gets or sets the `Content-Disposition` header value.
+Gets or sets the `Content-Disposition` request header value. After a request, reading this property returns the `Content-Disposition` header value of the response; the value set by the script is still sent with the following requests (since 3.11; before, the response value was sent as request header of the next request).
 
 ---
 
@@ -348,7 +358,7 @@ Gets or sets the `Content-Disposition` header value.
 
 Type: `number`
 
-Gets the `Content-Length` header value.
+Gets the `Content-Length` header value of the last response.
 
 ---
 
@@ -356,7 +366,7 @@ Gets the `Content-Length` header value.
 
 Type: `string`
 
-Gets or sets the `Content-Type` header value.
+Gets or sets the `Content-Type` request header value. After a request, reading this property returns the `Content-Type` header value of the response; the value set by the script is still sent with the following requests (since 3.11; before, the response value was sent as request header of the next request).
 
 ---
 
@@ -364,7 +374,7 @@ Gets or sets the `Content-Type` header value.
 
 Type: `number`
 
-Gets the `Date` header value as a Unix-timestamp.
+Gets the `Date` header value of the last response as timestamp in milliseconds since 1970-01-01 (UTC). Only set by [get()](#infinity.http.client.get_function).
 
 ---
 
@@ -372,7 +382,7 @@ Gets the `Date` header value as a Unix-timestamp.
 
 Type: `string`
 
-Gets the `Etag` header value.
+Gets the `ETag` header value of the last response. Only set by [get()](#infinity.http.client.get_function).
 
 ---
 
@@ -380,8 +390,7 @@ Gets the `Etag` header value.
 
 Type: `number`
 
-Gets the `Expires` header value.
-
+Gets the `Expires` header value of the last response as timestamp in milliseconds since 1970-01-01 (UTC). Only set by [get()](#infinity.http.client.get_function).
 
 ---
 
@@ -390,7 +399,7 @@ Gets the `Expires` header value.
 Type: `boolean`
 
 If set to `true`, then http error codes (http status codes 400 or higher) will no longer throw an exception.
-Instead, the `responseCode` and `responseText` properties will contain the http status code and body.
+Instead, the request method returns the response body and the `responseCode` and `responseText` properties will contain the http status code and status text. Default: `false`.
 
 ---
 
@@ -398,7 +407,7 @@ Instead, the `responseCode` and `responseText` properties will contain the http 
 
 Type: `number`
 
-Gets the `Last-Modified` header value as a Unix-timestamp.
+Gets the `Last-Modified` header value of the last response as timestamp in milliseconds since 1970-01-01 (UTC). Only set by [get()](#infinity.http.client.get_function).
 
 ---
 
@@ -406,7 +415,15 @@ Gets the `Last-Modified` header value as a Unix-timestamp.
 
 Type: `string`
 
-Gets the `Location` header value.
+Gets the `Location` header value of the last response. Only set by [get()](#infinity.http.client.get_function).
+
+---
+
+### logFile {: #infinity.http.client.logFile_property .doc-property}
+
+Type: `string`
+
+If set to a file name, the raw data sent and received by the client is logged to this file. Set it to an empty string (the default) to stop logging.
 
 ---
 
@@ -414,7 +431,7 @@ Gets the `Location` header value.
 
 Type: `number`
 
-If this property is set to a value other than zero (the default), then the client will truncate the server's response at the given maximum content length.
+If this property is set to a value other than zero (the default), then the client will not read the response body if the `Content-Length` header of the response exceeds the given number of bytes.
 
 ---
 
@@ -430,7 +447,7 @@ Sets the password for the chosen authentification type.
 
 Type: `number`
 
-Sets the port number for the connection with a proxy.
+Sets the port number for the connection with a proxy. Default: `0`.
 
 ---
 
@@ -438,7 +455,7 @@ Sets the port number for the connection with a proxy.
 
 Type: `string`
 
-Sets the IP or URL address for the connection with a proxy.
+Sets the IP or host name of a proxy server. Default: `''` (no proxy).
 
 ---
 
@@ -446,7 +463,7 @@ Sets the IP or URL address for the connection with a proxy.
 
 Type: `string`
 
-Specifies the character encoding of the response received from an HTTP request.
+If set (e.g. `'utf-8'`), the response body is decoded using this charset instead of the charset given in the `Content-Type` header of the response. Default: `''`.
 
 ---
 
@@ -454,7 +471,7 @@ Specifies the character encoding of the response received from an HTTP request.
 
 Type: `number`
 
-Gets the HTTP response code.
+Gets the HTTP status code of the last response.
 
 ---
 
@@ -462,7 +479,7 @@ Gets the HTTP response code.
 
 Type: `string`
 
-Gets the HTTP response text.
+Gets the HTTP status text of the last response (e.g. `'HTTP/1.1 200 OK'`).
 
 ---
 
@@ -470,7 +487,7 @@ Gets the HTTP response text.
 
 Type: `number`
 
-Sets the timeout for requests in milliseconds.
+Sets the connect and read timeout for requests in milliseconds. Default: `5000`.
 
 ---
 
@@ -478,15 +495,15 @@ Sets the timeout for requests in milliseconds.
 
 Type: `boolean`
 
-Allows deprecated, unsafe ssl connections. This should be avoided and the server's ssl version should be fixed, instead. If that is not possible, then this option can be used to let the http client establish a connection nonetheless.
+Allows deprecated, unsafe ssl connections. This should be avoided and the server's ssl version should be fixed, instead. If that is not possible, then this option can be used to let the http client establish a connection nonetheless. Default: `false`.
 
 ---
 
 ### userAgent {: #infinity.http.client.userAgent_property .doc-property}
 
-Type: `number`
+Type: `string`
 
-Gets or sets the `userAgent` header value.
+Gets or sets the `User-Agent` request header value. Default: `'INFINITY.JS http client'`.
 
 ---
 
@@ -502,7 +519,7 @@ Sets the user name for the chosen authentification type.
 
 Type: `boolean`
 
-This option will turn on ssl certificate validation, which will result in a connection error if the server's ssl certificate is not valid (e.g. self-signed).
+This option will turn on ssl certificate validation, which will result in a connection error if the server's ssl certificate is not valid (e.g. self-signed). Default: `false`.
 
 ---
 
@@ -530,7 +547,7 @@ let myClient = new infinity.http.client();
 
 ### free() {: #infinity.http.client.free_function .doc-function}
 
-Frees the memory previously occupied by the HTTP client object instance.
+Disconnects the client and frees the memory previously occupied by the HTTP client object instance. The instance must not be used afterwards.
 
 Signature:
 ```typescript
@@ -547,7 +564,7 @@ myClient.free();
 
 ### get() {: #infinity.http.client.get_function .doc-function}
 
-Sends a `GET` HTTP request for the given URL, including the previously set HTTP-headers.
+Sends a `GET` HTTP request for the given URL, including the previously set HTTP-headers, and returns the response body. In addition to the common response properties, this method also sets the [`location`](#infinity.http.client.location_property), [`date`](#infinity.http.client.date_property), [`lastModified`](#infinity.http.client.lastModified_property), [`expires`](#infinity.http.client.expires_property) and [`etag`](#infinity.http.client.etag_property) properties.
 
 Signature:
 ```typescript
@@ -571,43 +588,9 @@ console.debug(html);
 
 ---
 
-### get() {: #infinity.http.client.get_function .doc-function}
-
-Sends a GET HTTP request for the given URL, including the previously set HTTP-headers, and uses the provided callback to handle the response.
-
-Signature:
-```typescript
-get( url: string, event: infinity.http.stringResponseEvent ): void;
-```
-
-Parameters:
-
-- url: `string`
-  >The URL to send the request for.
-
-- event: [`infinity.http.stringResponseEvent`](#infinity.http.stringResponseEvent_interface)
-  >A callback function that will be invoked when the GET request completes. This function will be called with two parameters: a string representing the response body (if successful) and an error string which will be non-empty if there was an error.
-
-Example:
-
-```typescript
-infinity.loadModule('infinity.http');
-let myClient = new infinity.http.client(true);
-
-myClient.get('http://localhost', (responseBody, error) => {
-    if (error) {
-        console.error("An error occurred:", error);
-        return;
-    }
-    console.debug(responseBody);
-});
-```
-
----
-
 ### getAllRequestHeaders() {: #infinity.http.client.getAllRequestHeaders_function .doc-function}
 
-Returns an array containing the names of all set HTTP request headers.
+Returns an array containing the names of all HTTP request headers sent with the last request.
 
 Signature:
 ```typescript
@@ -628,7 +611,7 @@ console.debug(requestHeaders);
 
 ### getAllResponseHeaders() {: #infinity.http.client.getAllResponseHeaders_function .doc-function}
 
-Returns an array containing the names of all set HTTP response headers.
+Returns an array containing the names of all HTTP response headers of the last response.
 
 Signature:
 ```typescript
@@ -649,7 +632,7 @@ console.debug(responseHeaders);
 
 ### getFile() {: #infinity.http.client.getFile_function .doc-function}
 
-Retrieves contents from the given URL and writes them to the file at the specified location.
+Sends a `GET` request to the given URL and writes the response body to the file at the specified location. An existing file is overwritten. If the request fails, the file is deleted and an exception is thrown.
 
 Signature:
 ```typescript
@@ -673,46 +656,9 @@ myClient.getFile('http://localhost', 'index.html');
 
 ---
 
-### getFile() {: #infinity.http.client.getFile_function .doc-function}
-
-Retrieves contents from the given URL and writes them to the file at the specified location, and optionally uses the provided callback to notify when the downloading and saving process has completed or if an error has occurred.
-
-Signature:
-```typescript
-getFile( url: string, fileName: string, event: infinity.http.noResponseEvent ): void;
-```
-
-Parameters:
-
-- url: `string`
-  >The URL from which the contents have to be saved.
-
-- fileName: `string`
-  >Filename, relative path (location relative to the folder with the used INFINITY.JS executable file) or absolute path to the file which should contain the retrieved contents.
-
-- event (optional): [`infinity.http.noResponseEvent`](#infinity.http.noResponseEvent_interface)
-  >A callback function that will be invoked once the download and save process is complete or if an error occurs. If specified, this function will be called with an error string which will be non-empty if there was an error during the process. If no error occurs, the function is invoked without any arguments.
-
-Example:
-
-```typescript
-infinity.loadModule('infinity.http');
-let myClient = new infinity.http.client(true);
-
-myClient.getFile('http://localhost/some-resource', 'downloaded-file.html', (error?) => {
-    if (error) {
-        console.error("An error occurred:", error);
-        return;
-    }
-    console.debug("File download and save completed successfully.");
-});
-```
-
----
-
 ### getRequestHeader() {: #infinity.http.client.getRequestHeader_function .doc-function}
 
-Returns the value of the specified HTTP request header.
+Returns the value of the specified HTTP request header of the last request (an empty string if the header was not sent).
 
 Signature:
 ```typescript
@@ -738,7 +684,7 @@ console.debug(requestHeader);
 
 ### getResponseHeader() {: #infinity.http.client.getResponseHeader_function .doc-function}
 
-Returns the value of the specified HTTP response header.
+Returns the value of the specified HTTP response header of the last response (an empty string if the header does not exist).
 
 Signature:
 ```typescript
@@ -764,7 +710,7 @@ console.debug(responseHeader);
 
 ### getStream() {: #infinity.http.client.getStream_function .doc-function}
 
-Writes received data from the specified URL to a given stream after sending a GET-request.
+Sends a `GET` request to the specified URL and writes the response body to the given stream. Afterwards, the stream position is set to the beginning of the stream.
 
 Signature:
 ```typescript
@@ -783,52 +729,15 @@ Parameters:
 Example:
 
 ```typescript
-myClient.getStream(url, stream);
-```
-
----
-
-### getStream() {: #infinity.http.client.getStream_function .doc-function}
-
-Writes received data from the specified URL to a given stream after sending a GET-request, and optionally uses the provided callback to notify when the streaming process has completed or if an error has occurred.
-
-Signature:
-```typescript
-getStream( url: string, stream: infinity.stream, event?: infinity.http.noResponseEvent ): void;
-```
-
-Parameters:
-
-- url: `string`
-  >The url to save from.
-
-- stream: [`infinity.stream`](infinity.stream.md)
-  >The stream object to write to. See [infinity.stream](infinity.stream.md).
-
-- event (optional): [`infinity.http.noResponseEvent`](#infinity.http.noResponseEvent_interface)
-  >A callback function that will be invoked once the streaming process is complete or if an error occurs. If specified, this function will be called with an error string which will be non-empty if there was an error during the streaming process. If no error occurs, the function is invoked without any arguments.
-
-Example:
-
-```typescript
-infinity.loadModule('infinity.http');
-let myClient = new infinity.http.client(true);
-
-myClient.getStream('https://localhost/data', myStream, (error?) => {
-    if (error) {
-        console.error("An error occurred:", error);
-        return;
-    }
-    console.debug("Data streaming completed successfully.");
-});
+let stream = new infinity.stream();
+myClient.getStream('http://localhost/data', stream);
 ```
 
 ---
 
 ### head() {: #infinity.http.client.head_function .doc-function}
 
-
-Sends a HEAD-request to the given URL and returns the response.
+Sends a `HEAD` request to the given URL and returns the response headers as an array of strings in the format `'Name: value'`.
 
 Signature:
 ```typescript
@@ -847,47 +756,14 @@ Example:
 
 ```typescript
 let headers = myClient.head('http://localhost');
-console.debug(headers);
-```
-
----
-
-### head() {: #infinity.http.client.head_function .doc-function}
-
-Sends a HEAD-request to the given URL and uses the provided callback to handle the response.
-
-Signature:
-```typescript
-head( url: string, event: infinity.http.arrayResponseEvent ): void
-```
-
-Parameters:
-
-- url: `string`
-  >The URL to send the request to.
-- event: [`infinity.http.arrayResponseEvent`](#infinity.http.arrayResponseEvent_interface)
-  >A callback function that will be invoked when the HEAD request completes. This function will be called with two parameters: an array of strings representing the response (if successful) and an error string which will be non-empty if there was an error.
-
-Example:
-
-```typescript
-infinity.loadModule('infinity.http');
-let myClient = new infinity.http.client(true);
-
-myClient.head('http://localhost', (headers, error) => {
-    if (error) {
-        console.error("An error occurred:" + error);
-        return;
-    }
-    console.debug(headers);
-});
+console.debug(JSON.stringify(headers));
 ```
 
 ---
 
 ### jsonRpc() {: #infinity.http.client.jsonRpc_function .doc-function}
 
-Sends a JSON-RPC call to the specified URL and returns the response.
+Sends a JSON-RPC call (as `POST` request with content type `application/json`) to the specified URL and returns the parsed JSON response object (including the `result` or `error` member of the JSON-RPC response).
 
 Signature:
 ```typescript
@@ -903,10 +779,10 @@ Parameters:
   >The remote procedure to be executed on the other endpoint.
 
 - params: [`infinity.http.paramArray`](#infinity.http.paramArray_interface), optional
-  >The parameters to be passed to the remote procedure.
+  >The parameters to be passed to the remote procedure. If omitted or not an array, an empty array is sent.
 
 - version: [`infinity.http.client.version`](#infinity.http.client.version_enum), optional
-  >Specifies the version of JSON-RPC to use.
+  >Specifies the version of JSON-RPC to use. Default: `jsonRpc2_0`.
 
 
 Return type: `object`
@@ -914,64 +790,19 @@ Return type: `object`
 Example:
 
 ```typescript
-let result = myClient.jsonRpc('https://team.greyhound-software.com/json', 'RpcInfoServer.GetServerInfo', [], infinity.http.client.version.jsonRpc1_1);
-console.debug(JSON.stringify(result));
-```
-
----
-
-### jsonRpc() {: #infinity.http.client.jsonRpc_function .doc-function}
-
-Sends a JSON-RPC call to the specified URL and uses an event callback to handle the response.
-
-Signature:
-```typescript
-jsonRpc( url: string, method: string, params?: infinity.http.paramArray, version?: infinity.http.client.version, event?: infinity.http.objectResponseEvent ): void;
-```
-
-Parameters:
-
-- url: `string`
-  >The URL to send the request to.
-
-- method: `string`
-  >The remote procedure to be executed on the other endpoint.
-
-- params: [`infinity.http.paramArray`](#infinity.http.paramArray_interface), optional
-  >The parameters to be passed to the remote procedure.
-
-- version: [`infinity.http.client.version`](#infinity.http.client.version_enum), optional
-  >Specifies the version of JSON-RPC to use.
-
-- event: [`infinity.http.objectResponseEvent`](#infinity.http.objectResponseEvent_interface), optional
-  >A callback function that gets triggered upon receiving a response from the server or when an error ensues. This function takes in two parameters: the server's response as an object and an error object. Should the JSON-RPC call be successful, the error object will be null.
-
-
-Example:
-
-```typescript
-infinity.loadModule('infinity.http');
-let myClient = new infinity.http.client(true);
-
-myClient.jsonRpc('https://team.greyhound-software.com/json', 'RpcInfoServer.GetServerInfo', [], infinity.http.client.version.jsonRpc1_1, (response, error) => {
-    if (error) {
-        console.error("Error during the JSON-RPC request:", error.message);
-        return;
-    }
-    console.debug("Server responded with:", response);
-});
-
+let response: any = myClient.jsonRpc('http://localhost/v1/jsonrpc', 'system.getVersion', [], infinity.http.client.version.jsonRpc2_0);
+console.debug(JSON.stringify(response.result));
 ```
 
 ---
 
 ### options() {: #infinity.http.client.options_function .doc-function}
 
-Sends a OPTIONS request to the given URL.
+Sends an `OPTIONS` request to the given URL and returns the response body.
 
 Signature:
 ```typescript
-options( url: string ): string;
+options( url: string ): string
 ```
 
 Parameters:
@@ -990,43 +821,9 @@ myClient.options('http://localhost/');
 
 ---
 
-### options() {: #infinity.http.client.options_function .doc-function}
-
-Sends an OPTIONS request to the specified URL. When provided, the optional callback function can be used to process the server's response or manage potential errors.
-
-Signature:
-```typescript
-options( url: string, event?: infinity.http.stringResponseEvent ): void;
-```
-
-Parameters:
-
-- url: `string`
-  >The URL to send the request to.
-- event: [`infinity.http.stringResponseEvent`](#infinity.http.stringResponseEvent_interface), optional
-  >A callback function that is triggered upon receiving a response from the server or when an error arises. This function takes two arguments: the server's response string and an error string. In cases of successful operations, the error string will remain empty.
-
-Example:
-
-```typescript
-infinity.loadModule('infinity.http');
-let myClient = new infinity.http.client(true);
-
-myClient.options('http://localhost/api/', (response, error) => {
-    if (error) {
-        console.error("Error occurred during the OPTIONS request:", error);
-        return;
-    }
-    console.debug("Server responded with:", response);
-});
-
-```
-
----
-
 ### post() {: #infinity.http.client.post_function .doc-function}
 
-Sends a POST resquest to the given URL with the specified parameters.
+Sends a `POST` request with the given string as request body to the given URL and returns the response body.
 
 Signature:
 ```typescript
@@ -1039,10 +836,10 @@ Parameters:
   >The URL to send the request to.
 
 - value: `string`
-  >The POST request parameters.
+  >The request body (e.g. URL encoded form data or JSON).
 
 - encoding: [`infinity.encoding`](infinity.encoding.md#infinity.encoding_enum), optional
-  >The encoding for the request.
+  >The encoding used to convert the request body to bytes. Default: UTF-8.
 
 
 Return type: `string`
@@ -1050,57 +847,16 @@ Return type: `string`
 Example:
 
 ```typescript
+myClient.contentType = 'application/x-www-form-urlencoded';
 let response = myClient.post('http://localhost/', "key=value&anotherkey=anothervalue");
 console.debug(response);
 ```
 
 ---
 
-### post() {: #infinity.http.client.post_function .doc-function}
-
-Sends a POST request to the given URL with the specified parameters and uses the provided callback to handle the server's response or any errors.
-
-Signature:
-```typescript
-post( url: string, value: string, encoding?: infinity.encoding, event?: infinity.http.stringResponseEvent ): void;
-```
-
-Parameters:
-
-- url: `string`
-  >The URL to send the request to.
-
-- value: `string`
-  >The POST request parameters.
-
-- encoding: [`infinity.encoding`](infinity.encoding.md#infinity.encoding_enum), optional
-  >The encoding for the request.
-
-- event: [`infinity.http.stringResponseEvent`](#infinity.http.stringResponseEvent_interface), optional
-  >A callback function that will be invoked once the server responds or if an error occurs. If specified, this function will be called with two arguments: the server's response string and an error string. If no error occurs, the error string will be empty.
-
-
-Example:
-
-```typescript
-infinity.loadModule('infinity.http');
-let myClient = new infinity.http.client(true);
-
-myClient.post('http://localhost/', "key=value&anotherkey=anothervalue", undefined, (response, error) => {
-    if (error) {
-        console.error("An error occurred:", error);
-        return;
-    }
-    console.debug("Server responded with:", response);
-});
-
-```
-
----
-
 ### postFile() {: #infinity.http.client.postFile_function .doc-function}
 
-Sends a POST request for uploading the specified file to the given URL.
+Sends a `POST` request with the content of the specified file as request body to the given URL and returns the response body.
 
 Signature:
 ```typescript
@@ -1127,46 +883,9 @@ console.debug(response);
 
 ---
 
-### postFile() {: #infinity.http.client.postFile_function .doc-function}
-
-Sends a POST request for uploading the specified file to the given URL and utilizes the provided callback to manage the server's response or potential errors.
-
-Signature:
-```typescript
-postFile( url: string, fileName: string, event?: infinity.http.stringResponseEvent ): void;
-```
-
-Parameters:
-
-- url: `string`
-  >The URL to send the request to.
-
-- fileName: `string`
-  >Filename, relative path (location relative to the folder with the used INFINITY.JS executable file) or absolute path to the file to be uploaded.
-
-- event: [`infinity.http.stringResponseEvent`](#infinity.http.stringResponseEvent_interface), optional
-  >A callback function that will be invoked after the server responds or if an error arises. This function will be executed with two parameters: the server's response string and an error string. If no error takes place, the error string will be empty.
-
-Example:
-
-```typescript
-infinity.loadModule('infinity.http');
-let myClient = new infinity.http.client(true);
-
-myClient.postFile('http://localhost/upload', "test.txt", (response, error) => {
-    if (error) {
-        console.error("An error occurred during the file upload:", error);
-        return;
-    }
-    console.debug("Server responded with:", response);
-});
-```
-
----
-
 ### postMultipartFormData() {: #infinity.http.client.postMultipartFormData_function .doc-function}
 
-Sends a multipart/form-data POST request to the given URL.
+Sends a `multipart/form-data` POST request to the given URL and returns the response body. Each element of the data array becomes one form field (see [formDataArray](#infinity.http.formDataArray_interface)). Elements without a `fieldName` are ignored.
 
 Signature:
 ```typescript
@@ -1179,7 +898,7 @@ Parameters:
   >The URL to send the request to.
 
 - data: [`infinity.http.formDataArray`](#infinity.http.formDataArray_interface)
-  >An array containing the data to be uploaded.
+  >An array containing the form fields to be sent.
 
 
 Return type: `string`
@@ -1187,131 +906,56 @@ Return type: `string`
 Example:
 
 ```typescript
-let formData = [ { fieldName: 'fieldName1', fileName:'test.txt', fieldValue: 'fieldValue1', charset: 'ISO-8859-1', contentType: 'text/html' } ];
+let formData = [
+  { fieldName: 'name', fieldValue: 'value1' },
+  { fieldName: 'text', fieldValue: '<b>Hello</b>', charset: 'utf-8', contentType: 'text/html' },
+  { fieldName: 'upload', fileName: 'test.txt', contentType: 'text/plain' }
+];
 let response = myClient.postMultipartFormData('http://localhost/', formData);
 console.debug(response);
-
 ```
 
 ---
 
-### postMultipartFormData() {: #infinity.http.client.postMultipartFormData_function .doc-function}
+### postStream() {: #infinity.http.client.postStream_function .doc-function}
 
-Sends a multipart/form-data POST request to the specified URL and employs the provided callback to handle the server's response or potential errors.
+Sends a `POST` request with the content of the request stream (read from its beginning) as request body to the given URL and writes the response body to the response stream. Afterwards, the response stream is positioned at its beginning.
 
 Signature:
 ```typescript
-postMultipartFormData( url: string, data: infinity.http.formDataArray, event?: infinity.http.stringResponseEvent ): void;
+postStream( url: string, request: infinity.stream, response: infinity.stream ): void
 ```
 
 Parameters:
 
 - url: `string`
   >The URL to send the request to.
-
-- data: [`infinity.http.formDataArray`](#infinity.http.formDataArray_interface)
-  >An array containing the data to be uploaded.
-
-- event: [`infinity.http.stringResponseEvent`](#infinity.http.stringResponseEvent_interface), optional
-  >A callback function that gets invoked once the server gives a response or in case an error pops up. This function receives two arguments: the server's response string and an error string. If no error is encountered, the error string will remain empty.
-
-
-Example:
-
-```typescript
-infinity.loadModule('infinity.http');
-let myClient = new infinity.http.client(true);
-
-let formData = [
-    {
-        fieldName: 'fieldName1',
-        fileName: 'test.txt',
-        fieldValue: 'fieldValue1',
-        charset: 'ISO-8859-1',
-        contentType: 'text/html'
-    }
-];
-
-myClient.postMultipartFormData('http://localhost/upload', formData, (response, error) => {
-    if (error) {
-        console.error("An error arose during form data submission:", error);
-        return;
-    }
-    console.debug("Server's response:", response);
-});
-```
-
----
-
-### postStream() {: #infinity.http.client.postStream_function .doc-function}
-
-Sends a POST request for uploading the specified stream to the given URL.
-
-Signature:
-```typescript
-postStream( url: string, stream: infinity.stream ): string
-```
-
-Parameters:
-
-- url: `string`
-  >The url to save from.
-- stream: [`infinity.stream`](infinity.stream.md)
+- request: [`infinity.stream`](infinity.stream.md)
   >The stream to be uploaded. See [infinity.stream](infinity.stream.md).
+- response: [`infinity.stream`](infinity.stream.md)
+  >The stream that receives the response body.
 
-
-Return type: `string`
 
 Example:
 
 ```typescript
-myClient.postStream(url, stream);
-```
-
----
-
-### postStream() {: #infinity.http.client.postStream_function .doc-function}
-
-Sends a POST request for uploading the specified stream to the given URL and uses the provided callback to handle the server's response or any errors.
-
-Signature:
-```typescript
-postStream( url: string, stream: infinity.stream, event: infinity.http.stringResponseEvent ): void;
-```
-
-Parameters:
-
-- url: `string`
-  >The url to save from.
-- stream: [`infinity.stream`](infinity.stream.md)
-  >The stream to be uploaded. See [infinity.stream](infinity.stream.md).
-- event: [`infinity.http.stringResponseEvent`](#infinity.http.stringResponseEvent_interface), optional
-  >A callback function that will be invoked once the server responds or if an error occurs. If specified, this function will be called with two arguments: the server's response string and an error string. If no error occurs, the error string will be empty.
-
-Example:
-
-```typescript
-infinity.loadModule('infinity.http');
-let myClient = new infinity.http.client(true);
-
-myClient.postStream('http://localhost/upload', stream, (response, error) => {
-    if (error) {
-        console.error("An error occurred while uploading:", error);
-        return;
-    }
-    console.debug("Server responded with:", response);
-});
+let request = new infinity.stream();
+let response = new infinity.stream();
+request.writeRawString('{"key": "value"}');
+myClient.contentType = 'application/json';
+myClient.postStream('http://localhost/upload', request, response);
+console.debug(response.readRawString());
 ```
 
 ---
 
 ### patch() {: #infinity.http.client.patch_function .doc-function}
 
-Sends a PATCH resquest to the given URL with the specified parameters.
+Sends a `PATCH` request with the given string as request body to the given URL and returns the response body.
 
 Signature:
 ```typescript
-patch( url: string, value: string, encoding?: infinity.encoding ): string;
+patch( url: string, value: string, encoding?: infinity.encoding ): string
 ```
 
 Parameters:
@@ -1320,10 +964,10 @@ Parameters:
   >The URL to send the request to.
 
 - value: `string`
-  >The PATCH request parameters.
+  >The request body.
 
 - encoding: [`infinity.encoding`](infinity.encoding.md#infinity.encoding_enum), optional
-  >The encoding for the request.
+  >The encoding used to convert the request body to bytes. Default: UTF-8.
 
 
 Return type: `string`
@@ -1337,54 +981,13 @@ console.debug(response);
 
 ---
 
-### patch() {: #infinity.http.client.patch_function .doc-function}
-
-Sends a PATCH request to the specified URL with the given parameters. When provided, the optional callback function can be utilized to process the server's response or to handle potential errors.
-
-Signature:
-```typescript
-patch( url: string, value: string, encoding?: infinity.encoding, event?: infinity.http.stringResponseEvent ): void;
-```
-
-Parameters:
-
-- url: `string`
-  >The URL to send the request to.
-
-- value: `string`
-  >The PATCH request parameters.
-
-- encoding: [`infinity.encoding`](infinity.encoding.md#infinity.encoding_enum), optional
-  >The encoding for the request.
-
-- event: [`infinity.http.stringResponseEvent`](#infinity.http.stringResponseEvent_interface), optional
-  >A callback function that is invoked when a response is received from the server or when an error emerges. This function takes two parameters: the server's response as a string and an error string. In scenarios where the operation is successful, the error string will be empty.
-
-
-Example:
-
-```typescript
-infinity.loadModule('infinity.http');
-let myClient = new infinity.http.client(true);
-
-myClient.patch('http://localhost/api/', "patchDataToUpdateResource", infinity.encoding.UTF8, (response, error) => {
-    if (error) {
-        console.error("Error encountered during the PATCH request:", error);
-        return;
-    }
-    console.debug("Server responded with:", response);
-});
-```
-
----
-
 ### patchFile() {: #infinity.http.client.patchFile_function .doc-function}
 
-Sends a PATCH request for uploading the specified file to the given URL.
+Sends a `PATCH` request with the content of the specified file as request body to the given URL and returns the response body.
 
 Signature:
 ```typescript
-patchFile( url: string, fileName: string ): string;
+patchFile( url: string, fileName: string ): string
 ```
 
 Parameters:
@@ -1407,115 +1010,40 @@ console.debug(response);
 
 ---
 
-### patchFile() {: #infinity.http.client.patchFile_function .doc-function}
+### patchStream() {: #infinity.http.client.patchStream_function .doc-function}
 
-Sends a PATCH request for uploading a specified file to the provided URL. When the optional callback function is supplied, it can be employed to process the server's response or to address any potential errors during the upload process.
+Sends a `PATCH` request with the content of the request stream (read from its beginning) as request body to the given URL and writes the response body to the response stream. Afterwards, the response stream is positioned at its beginning.
 
 Signature:
 ```typescript
-patchFile( url: string, fileName: string, event?: infinity.http.stringResponseEvent ): void;
+patchStream( url: string, request: infinity.stream, response: infinity.stream ): void
 ```
 
 Parameters:
 
 - url: `string`
   >The URL to send the request to.
-
-- fileName: `string`
-  >Filename, relative path (location relative to the folder with the used INFINITY.JS executable file) or absolute path to the file to be uploaded.
-- event: [`infinity.http.stringResponseEvent`](#infinity.http.stringResponseEvent_interface), optional
-  >A callback function that is triggered upon receiving a response from the server or when an error occurs. This function is designed to take two parameters: the server's response in the form of a string, and an error string. When the upload is successful, the error string will remain empty.
-
-
-Example:
-
-```typescript
-infinity.loadModule('infinity.http');
-let myClient = new infinity.http.client(true);
-
-myClient.patchFile('http://localhost/api/upload/', "test.txt", (response, error) => {
-    if (error) {
-        console.error("Error during the file PATCH request:", error);
-        return;
-    }
-    console.debug("Server responded with:", response);
-});
-
-```
-
----
-
-### patchStream() {: #infinity.http.client.patchStream_function .doc-function}
-
-Sends a PATCH request for uploading the specified stream to the given URL.
-
-Signature:
-```typescript
-patchStream( url: string, stream: infinity.stream ): string;
-```
-
-Parameters:
-
-- url: `string`
-  >The url to save from.
-- stream: [`infinity.stream`](infinity.stream.md)
+- request: [`infinity.stream`](infinity.stream.md)
   >The stream to be uploaded. See [infinity.stream](infinity.stream.md).
-
-
-Return type: `string`
-
-Example:
-
-```typescript
-myClient.patchStream(url, stream);
-```
-
----
-
-### patchStream() {: #infinity.http.client.patchStream_function .doc-function}
-
-Sends a PATCH request for uploading a specified stream to the provided URL. The optional event callback can be utilized to handle the server's response or to manage any potential issues during the stream upload process.
-
-Signature:
-```typescript
-patchStream( url: string, stream: infinity.stream, event?: infinity.http.stringResponseEvent ): void;
-```
-
-Parameters:
-
-- url: `string`
-  >The url to save from.
-- stream: [`infinity.stream`](infinity.stream.md)
-  >The stream to be uploaded. See [infinity.stream](infinity.stream.md).
-- event: [`infinity.http.stringResponseEvent`](#infinity.http.stringResponseEvent_interface), optional
-  >A callback function activated upon obtaining a response from the server or when an error arises. This function accepts two arguments: the server's response as a string, and an error string. If the upload operation is successful, the error string will be empty.
+- response: [`infinity.stream`](infinity.stream.md)
+  >The stream that receives the response body.
 
 
 Example:
 
 ```typescript
-infinity.loadModule('infinity.http');
-let myClient = new infinity.http.client(true);
-
-myClient.patchStream('http://localhost/api/upload/stream/', someStream, (response, error) => {
-    if (error) {
-        console.error("Error during the stream PATCH request:", error);
-        return;
-    }
-    console.debug("Server responded with:", response);
-});
-
+myClient.patchStream('http://localhost/resource/1', request, response);
 ```
 
 ---
 
 ### put() {: #infinity.http.client.put_function .doc-function}
 
-Sends a PUT resquest to the given URL with the specified parameters.
+Sends a `PUT` request with the given string as request body to the given URL and returns the response body.
 
 Signature:
 ```typescript
-put( url: string, value: string, encoding?: infinity.encoding ): string;
+put( url: string, value: string, encoding?: infinity.encoding ): string
 ```
 
 Parameters:
@@ -1524,10 +1052,10 @@ Parameters:
   >The URL to send the request to.
 
 - value: `string`
-  >The PUT request parameters.
+  >The request body.
 
 - encoding: [`infinity.encoding`](infinity.encoding.md#infinity.encoding_enum), optional
-  >The encoding for the request.
+  >The encoding used to convert the request body to bytes. Default: UTF-8.
 
 
 Return type: `string`
@@ -1541,56 +1069,13 @@ console.debug(response);
 
 ---
 
-### put() {: #infinity.http.client.put_function .doc-function}
-
-Sends a PUT request to the specified URL and uses the provided callback to manage the server's response or potential errors.
-
-Signature:
-```typescript
-put( url: string, value: string, encoding?: infinity.encoding, event?: infinity.http.stringResponseEvent ): void;
-```
-
-Parameters:
-
-- url: `string`
-  >The URL to send the request to.
-
-- value: `string`
-  >The PUT request parameters.
-
-- encoding: [`infinity.encoding`](infinity.encoding.md#infinity.encoding_enum), optional
-  >The encoding for the request.
-
-- event: [`infinity.http.stringResponseEvent`](#infinity.http.stringResponseEvent_interface), optional
-  >A callback function activated upon obtaining a response from the server or when an error arises. This function accepts two arguments: the server's response as a string, and an error string. If the upload operation is successful, the error string will be empty.
-
-
-Return type: `string`
-
-Example:
-
-```typescript
-infinity.loadModule('infinity.http');
-let myClient = new infinity.http.client(true);
-
-myClient.put('http://localhost/resource', "putRequestDataString", undefined, (response, error) => {
-    if (error) {
-        console.error("Error occurred during PUT request:", error);
-        return;
-    }
-    console.debug("Server responded with:", response);
-});
-```
-
----
-
 ### putFile() {: #infinity.http.client.putFile_function .doc-function}
 
-Sends a PUT request for uploading the specified file to the given URL.
+Sends a `PUT` request with the content of the specified file as request body to the given URL and returns the response body.
 
 Signature:
 ```typescript
-putFile( url: string, fileName: string ): string;
+putFile( url: string, fileName: string ): string
 ```
 
 Parameters:
@@ -1613,111 +1098,40 @@ console.debug(response);
 
 ---
 
-### putFile() {: #infinity.http.client.putFile_function .doc-function}
+### putStream() {: #infinity.http.client.putStream_function .doc-function}
 
-Sends a PUT request to the specified URL to upload the file from the given path. If provided, the optional callback function can be used to handle the server's response or any potential errors.
+Sends a `PUT` request with the content of the request stream (read from its beginning) as request body to the given URL and writes the response body to the response stream. Afterwards, the response stream is positioned at its beginning.
 
 Signature:
 ```typescript
-putFile( url: string, fileName: string, event?: infinity.http.stringResponseEvent ): void;
+putStream( url: string, request: infinity.stream, response: infinity.stream ): void
 ```
 
 Parameters:
 
 - url: `string`
   >The URL to send the request to.
-
-- fileName: `string`
-  >Filename, relative path (location relative to the folder with the used INFINITY.JS executable file) or absolute path to the file to be uploaded.
-- event: [`infinity.http.stringResponseEvent`](#infinity.http.stringResponseEvent_interface), optional
-  >A callback function that is invoked upon receiving a response from the server or when an error is encountered. This function receives two parameters: the server's response string and an error string. If the operation succeeds, the error string will be empty.
-
-Example:
-
-```typescript
-infinity.loadModule('infinity.http');
-let myClient = new infinity.http.client(true);
-
-myClient.putFile('http://localhost/upload', 'test.txt', (response, error) => {
-    if (error) {
-        console.error("Error occurred during the PUT file request:", error);
-        return;
-    }
-    console.debug("Server responded with:", response);
-});
-```
-
----
-
-### putStream() {: #infinity.http.client.putStream_function .doc-function}
-
-Sends a PUT request for uploading the specified stream to the given URL.
-
-Signature:
-```typescript
-putStream( url: string, stream: infinity.stream ): string;
-```
-
-Parameters:
-
-- url: `string`
-  >The url to save from.
-- stream: [`infinity.stream`](infinity.stream.md)
+- request: [`infinity.stream`](infinity.stream.md)
   >The stream to be uploaded. See [infinity.stream](infinity.stream.md).
+- response: [`infinity.stream`](infinity.stream.md)
+  >The stream that receives the response body.
 
-
-Return type: `string`
 
 Example:
 
 ```typescript
-myClient.putStream(url, stream);
-```
-
----
-
-### putStream() {: #infinity.http.client.putStream_function .doc-function}
-
-Sends a PUT request to the specified URL to upload the provided stream. The specified callback function handles the server's response or potential errors.
-
-Signature:
-```typescript
-putStream( url: string, stream: infinity.stream, event?: infinity.http.stringResponseEvent ): void;
-```
-
-Parameters:
-
-- url: `string`
-  >The url to save from.
-- stream: [`infinity.stream`](infinity.stream.md)
-  >The stream to be uploaded. See [infinity.stream](infinity.stream.md).
-- event: [`infinity.http.stringResponseEvent`](#infinity.http.stringResponseEvent_interface), optional
-  >A callback function that is invoked upon receiving a response from the server or when an error is encountered. This function receives two parameters: the server's response string and an error string. If the operation succeeds, the error string will be empty.
-
-Example:
-
-```typescript
-infinity.loadModule('infinity.http');
-let myClient = new infinity.http.client(true);
-
-myClient.putStream('http://localhost/upload', stream, (response, error) => {
-    if (error) {
-        console.error("Error occurred during the PUT stream request:", error);
-        return;
-    }
-    console.debug("Server responded with:", response);
-});
+myClient.putStream('http://localhost/upload', request, response);
 ```
 
 ---
 
 ### remove() {: #infinity.http.client.remove_function .doc-function}
 
-Sends a DELETE request to the given URL.
+Sends a `DELETE` request to the given URL and returns the response body.
 
 Signature:
 ```typescript
-remove( url: string ): string;
+remove( url: string ): string
 ```
 
 Parameters:
@@ -1736,47 +1150,13 @@ myClient.remove('http://localhost/resource/123');
 
 ---
 
-### remove() {: #infinity.http.client.remove_function .doc-function}
-
-Sends a DELETE request to the specified URL. When provided, the optional callback function can be utilized to process the server's response or handle potential errors.
-
-Signature:
-```typescript
-remove( url: string, event?: infinity.http.stringResponseEvent ): void;
-```
-
-Parameters:
-
-- url: `string`
-  >The URL to send the request to.
-
-- event: [`infinity.http.stringResponseEvent`](#infinity.http.stringResponseEvent_interface), optional
-  >A callback function that is invoked upon receiving a response from the server or when an error is encountered. This function accepts two parameters: the server's response string and an error string. In the event of a successful operation, the error string will be empty.
-
-Example:
-
-```typescript
-infinity.loadModule('infinity.http');
-let myClient = new infinity.http.client(true);
-
-myClient.remove('http://localhost/resource/123', (response, error) => {
-    if (error) {
-        console.error("Error occurred during the DELETE request:", error);
-        return;
-    }
-    console.debug("Server responded with:", response);
-});
-```
-
----
-
 ### reset() {: #infinity.http.client.reset_function .doc-function}
 
-Resets the current object to the state of a newly instantiated INFINITY.JS client object.
+Clears the request and response headers and resets the properties `responseCode`, `responseText`, `responseCharset`, `username`, `password`, `authMode`, `proxyServer`, `proxyPort`, `userAgent`, `charset`, `contentType`, `contentDisposition`, `contentLength`, `location`, `date`, `lastModified`, `expires` and `etag` to their default values. Other properties (e.g. `timeout`, `maxContentLength`, `accept`, `logFile` or the SSL options) are not changed.
 
 Signature:
 ```typescript
-reset(): void;
+reset(): void
 ```
 
 Example:
@@ -1816,7 +1196,11 @@ myClient.setRequestHeader('accept-encoding', 'gzip, deflate, br');
 
 ## server {: #infinity.http.server_class .doc-class}
 
-Allows for your instance of INFINITY.JS to act as an HTTP-server. Lets you receive requests and send data. Can register handlers for static files, REST requests, the JSON-RPC protocol and API calls (require the simultaneous usage of [registerHandler()](#infinity.http.server.registerHandler_function) and [registerService()](#infinity.http.server.registerService_function)). JSON-RPC and REST handlers can be combined in one service. Supports the `range` HTTP header for streaming files. Supports the CalDAV, CardDAV and WebDAV protocol.
+Allows for your instance of INFINITY.JS to act as an HTTP-server. Lets you receive requests and send data. Can register handlers for static files, single page applications, custom scripts, REST requests, the JSON-RPC protocol, API descriptions and a status report (JSON-RPC, REST and API handlers require the simultaneous usage of [registerHandler()](#infinity.http.server.registerHandler_function) and [registerService()](#infinity.http.server.registerService_function)). JSON-RPC and REST handlers can be combined in one service.
+
+A request is passed to the handler whose registered path matches the request path exactly, otherwise to the handler with the longest registered path that is a prefix of the request path. If no handler matches, the server responds with status code `404`.
+
+The server instance has no `free()` method; it is released when the object is garbage collected.
 
 <div class="doc-toc" markdown="1">
 
@@ -1904,7 +1288,7 @@ Folder structure:
     - custom.ts
 ```
 
-Can be viewed in a webbrowser under for example `http://localhost/`  or by a GET-request.
+Can be viewed in a webbrowser under for example `http://localhost/custom` or by a GET-request.
 
 ---
 
@@ -2059,44 +1443,43 @@ constructor( ssl?: boolean, verifyCertificate?: boolean, allowCrossOrigin?: bool
 Parameters:
 
 - ssl: `boolean`, optional
-  >For using SSL connections.
+  >For using SSL connections. Default: `false`. If enabled, the server initially uses the certificate files `infinity.crt`, `infinity.key` and `infinity.root.crt` from the `resources` folder next to the folder of the INFINITY.JS executable. Use [setCertificate()](#infinity.http.server.setCertificate_function) to set other certificate files.
 
 - verifyCertificate: `boolean`, optional
-  >Whether to verify the SSL-Certificate.
+  >If `true` (and a root certificate file exists), clients must present a valid SSL client certificate. Default: `false`.
 
 - allowCrossOrigin: `boolean`, optional
-  >For allowing cross-origin-requests.
+  >For allowing cross-origin-requests (CORS headers). Default: `false`.
 
 - compress: `boolean`, optional
-  >For turning compression on or off.
+  >For turning gzip/deflate compression of responses on or off. Default: `false`.
 
 - accessLog: `boolean`, optional
-  >For turning on or off the logging of all access events.
+  >For turning on or off the logging of all requests to the console/log file. Default: `false`.
 
 - port: `number`, optional
-  >Specifies the port to listen on.
+  >Specifies the port to listen on. Default: `443` if `ssl` is `true`, otherwise `80`.
 
 - maxConnections: `number`, optional
-  >Specifies the number of simultaneous connections.
+  >Specifies the maximum number of simultaneous connections. Default: `0` (unlimited).
 
 - poolSize: `number`, optional
-  >Specifies the number of worker threads to be held ready.
+  >Specifies the number of worker threads to be held ready. Default: `0` (no thread pool, a new thread is created for each connection).
 
 - maxContentLength: `number`, optional
-  >Specifies the maximum number of bytes (content-length header) that the server accepts in http requests.
+  >Specifies the maximum number of bytes (content-length header) that the server accepts in http requests. Default: `104857600` (100 MB), `0` = unlimited.
 
 - slowRequestTime: `number`, optional
-  >Specifies how many seconds the processing of a request is allowed to take without being logged as "slow". Accepts decimals with `.` as well.
-
+  >Specifies how many seconds the processing of a request is allowed to take without being logged as "slow". Accepts decimals with `.` as well. Default: `0` (slow requests are not logged).
 
 - minProtocol: [`infinity.http.server.protocol`](#infinity.http.server.protocol_enum), optional
-  >The minimum SSL/TLS version to support.
+  >The minimum SSL/TLS version to support. Default: `tls1`.
 
 - maxProtocol: [`infinity.http.server.protocol`](#infinity.http.server.protocol_enum), optional
-  >The maximum SSL/TLS version to support.
+  >The maximum SSL/TLS version to support. Default: `tls1_3`.
 
 - maxRateCounter: `number`, optional
-  >The maximum number of requests that a client can make in a specific time frame for rate limiting.
+  >The maximum number of rate counters (one per handler and client IP address) tracked for rate limiting (see the `limit`, `period` and `delay` parameters of [registerHandler()](#infinity.http.server.registerHandler_function)). If more addresses are tracked, all rate counters are reset. Default: `0` (unlimited).
 
 
 Example:
@@ -2110,10 +1493,18 @@ let myServer = new infinity.http.server(false, false, false, false, true, 80, 10
 
 ### registerHandler() {: #infinity.http.server.registerHandler_function .doc-function}
 
-Registers a handler for client requests, invoking additional resources, including caching functionality.
+Registers a handler for client requests on the given path. The meaning of the parameters following `path` depends on the handler type:
 
-Signature:
+- `jsonRpc`, `rest`, `api` and `status`: `registerHandler(handler, path, limit?, period?, delay?)`
+- `custom`: `registerHandler(handler, path, alias, limit?, period?, delay?)`
+- `staticFile` and `spa`: `registerHandler(handler, path, alias, expire?, maxCacheSize?, headers?, limit?, period?, delay?)`
+
+A handler registered for an already registered path replaces the previous handler.
+
+Signatures:
 ```typescript
+registerHandler( handler: infinity.http.server.handler, path: string, limit?: number, period?: number, delay?: number ): void
+registerHandler( handler: infinity.http.server.handler, path: string, alias: string, limit?: number, period?: number, delay?: number ): void
 registerHandler( handler: infinity.http.server.handler, path: string, alias: string, expire?: number, maxCacheSize?: number, headers?: infinity.http.headerArray, limit?: number, period?: number, delay?: number ): void
 ```
 
@@ -2123,37 +1514,35 @@ Parameters:
   >The type of handler to register.
 
 - path: `string`
-  >The request path for the client.
+  >The request path the handler is registered for (e.g. `'/'` or `'/v1/jsonrpc'`).
 
 - alias: `string`
-  >The path to a local folder or file with contents or defined routines to be served corresponding to the client request.
+  >Only for `custom`, `staticFile` and `spa` handlers. For `custom` handlers: the path of the script file (relative to the folder of the main script) that is executed for each request. For `staticFile` and `spa` handlers: the path of the folder (relative to the folder of the main script) containing the files to be served.
 
 - expire: `number`, optional
-  >The cache expiration time in seconds. After the specified period the file will have to be examined for changes at the next call.
-
+  >Only for `staticFile` and `spa` handlers. The cache expiration time in whole seconds. After the specified period the file will have to be examined for changes at the next call. Default: `0` (files are not cached).
 
 - maxCacheSize: `number`, optional
-  >The cache threshold in bytes. Files with sizes exceeding the specified number will not be cached.
+  >Only for `staticFile` and `spa` handlers. The cache threshold in bytes. Files with sizes exceeding the specified number will not be cached. Default: `0`.
 
-- headers: [`infinity.http.headerArray`](#infinity.http.headerArray_interface)
-  >The headers to be sent with the response.
+- headers: [`infinity.http.headerArray`](#infinity.http.headerArray_interface), optional
+  >Only for `staticFile` and `spa` handlers. Additional headers to be sent with every response of the handler.
 
 - limit: `number`, optional
-  >The maximum number of requests that can be made in the defined period. Used for rate limiting.
-
+  >The maximum number of requests per client IP address that can be made to this handler in the defined period (rate limiting; every handler has its own counters). If the limit is exceeded, the request is answered with status code `429`. Default: `0` (no rate limiting).
 
 - period: `number`, optional
   >The rate limit time period in seconds.
 
 - delay: `number`, optional
-  >The "cool down" period in seconds that a client must wait after hitting the rate limit before making new requests.
+  >The number of seconds the server waits before sending the `429` response to a client that exceeded the rate limit (slows down clients that send too many requests).
 
 
 Example:
 
 ```typescript
-myServer.registerHandler(infinity.http.server.handler.status, '/status', 1.0, 10.0, 3.0);
-http.registerHandler(infinity.http.server.handler.staticFile, '/', '../web/', 60.0, 256144, [{name: "Cache-Control", value: "must-revalidate"}]);
+myServer.registerHandler(infinity.http.server.handler.status, '/status', 10, 60, 3);
+myServer.registerHandler(infinity.http.server.handler.staticFile, '/', '../web/', 60, 256144, [{name: "Cache-Control", value: "must-revalidate"}]);
 ```
 
 Folder structure:
@@ -2185,17 +1574,17 @@ Parameters:
   >The namespace for the service.
 
 - path: `string`
-  >The path to the file with the custom defined methods.
+  >The path to the script file with the custom defined methods.
 
 - methods: [`infinity.http.methodArray`](#infinity.http.methodArray_interface)
   >An array of method definitions. Each method can specify:
   >- `name`: Method name (required)
-  >- `params`: Array of parameter definitions with types and validation constraints
-  >- `result`: Return type (can be a built-in type, custom type, or validated type)
-  >- `rest`: REST method mapping ('get', 'post', 'put', 'delete', 'getList', etc.)
-  >- `httpEnvironment`: If true, provides access to `infinity.http.request` and `infinity.http.response`
+  >- `params`: Array of parameter definitions in the format `'name: type'` (optional parameters: `'name?: type'`, they must follow all required parameters)
+  >- `result`: Declared return type (only used for the description generated by the `api` handler, return values are not validated)
+  >- `rest`: REST method mapping (`'get'`, `'getList'`, `'post'`, `'put'` or `'delete'`)
+  >- `httpEnvironment`: If true, provides access to `infinity.http.request` and `infinity.http.response` inside the method
 
-#### Parameter and Result Type Syntax
+#### Parameter Type Syntax
 
 **Built-in types:**
 - `string` - String value
@@ -2208,7 +1597,7 @@ Parameters:
 
 *For numbers:*
 - `number{min,}` - Minimum value (e.g., `number{1,}` = positive numbers)
-- `number{,max}` - Maximum value (e.g., `number{,100}` = 0-100)
+- `number{,max}` - Maximum value (e.g., `number{,100}` = at most 100)
 - `number{min,max}` - Range (e.g., `number{18,120}` = age range)
 
 *For strings:*
@@ -2216,11 +1605,11 @@ Parameters:
 - `string{,max}` - Maximum length (e.g., `string{,255}` = max 255 chars)
 - `string{min,max}` - Length range (e.g., `string{3,32}` = username length)
 
-**Custom types:**
-- Reference types defined with `registerTypes()` (e.g., `users.user`, `api.response`)
+*For arrays:*
+- `array{min,max}` - Number of array elements (e.g., `array{1,10}`)
 
-**Arrays:**
-- `Array<type>` - Array of specified type (e.g., `Array<number>`)
+**Custom types:**
+- Reference types defined with `registerTypes()` (e.g., `users.user`, `api.response`). Use a custom type of kind `array` for arrays with typed elements.
 
 #### Examples
 
@@ -2307,12 +1696,12 @@ myServer.registerService('users', 'users', 'users.js', [
   {
     name: 'get',
     params: ['id: number{1,}'],
-    result: 'users.user',           // Returns validated user object
+    result: 'users.user',           // Declared return type (not validated)
     rest: 'get'
   },
   {
     name: 'list',
-    result: 'users.userList',       // Returns array of users
+    result: 'users.userList',       // Declared return type (not validated)
     rest: 'getList'
   },
   {
@@ -2362,30 +1751,19 @@ namespace files {
 
 #### Validation Behavior
 
-When clients call service methods:
+When clients call service methods through the `jsonRpc` or `rest` handler:
 
 1. **Parameter Validation**: All parameters are validated against their type definitions before the method is called
-2. **Automatic Errors**: Invalid requests return HTTP 400 with descriptive error messages
+2. **Automatic Errors**: Invalid requests are rejected with a descriptive error message (`rest` handler: HTTP status code `400`, `jsonRpc` handler: JSON-RPC error code `-32602`)
 3. **Type Safety**: Your service methods receive validated data
-4. **Result Validation**: Return values are validated before being sent to clients
+4. **No Result Validation**: Return values are not validated
 
-Example error responses:
-```json
-{
-  "error": "Parameter 'username' must be at least 3 characters"
-}
+Example error messages:
 ```
-
-```json
-{
-  "error": "Parameter 'age' must be at most 150"
-}
-```
-
-```json
-{
-  "error": "Parameter 'id' must be at least 1"
-}
+Missing parameter username for method users.login
+Invalid value for parameter id for method users.get, number expected
+Value for parameter age using method users.updateAge is out of range
+Length for parameter username using method users.login is out of range
 ```
 
 system.ts:
@@ -2538,12 +1916,12 @@ http.registerService('users', 'users', 'users.js', [
   {
     name: 'get',
     params: ['id: number{1,}'],
-    result: 'users.user',  // Returns validated users.user object
+    result: 'users.user',  // Declared return type (not validated)
     rest: 'get'
   },
   {
     name: 'list',
-    result: 'users.userList',  // Returns array of users.user
+    result: 'users.userList',  // Declared return type (not validated)
     rest: 'getList'
   },
   {
@@ -2574,7 +1952,7 @@ namespace users {
   }
 
   export function get(id: number): object {
-    // Return object is validated against users.user type before sending
+    // Note: return values are not validated against the declared result type
     return {
       id: id,
       username: 'john_doe',
@@ -2585,7 +1963,6 @@ namespace users {
   }
 
   export function list(): Array<object> {
-    // Return array is validated against users.userList type
     return [
       {id: 1, username: 'alice', email: 'alice@example.com', state: 1, friendIds: []},
       {id: 2, username: 'bob', email: 'bob@example.com', state: 1, friendIds: [1]}
@@ -2603,13 +1980,14 @@ When a client calls a service method with registered types:
 3. **Constraint Checking**: Validates ranges for numbers and length constraints for strings
 4. **Enum Validation**: Ensures enum values are within the defined set
 5. **Nested Validation**: Recursively validates nested objects and arrays
-6. **Error Response**: Returns a descriptive error if validation fails (HTTP 400 Bad Request)
+6. **Error Response**: Returns a descriptive error if validation fails (`rest` handler: HTTP status code `400`, `jsonRpc` handler: JSON-RPC error code `-32602`)
 
 Example validation errors:
-- Missing required property: `"Property 'username' is required"`
-- String too long: `"Property 'username' exceeds maximum length of 32 characters"`
-- Invalid range: `"Property 'id' must be at least 0"`
-- Invalid enum: `"Property 'role' has invalid value. Expected one of: undefined, user, admin, super"`
+- Missing required property: `Missing property username in parameter user for method users.add`
+- Invalid enum value: `Invalid enum value for parameter role for method users.add`
+- Invalid type: `Invalid value for parameter id for method users.get, number expected`
+
+Return values are not validated.
 
 #### Benefits
 
@@ -2642,17 +2020,17 @@ http.unregisterTypes('users.user');
 http.unregisterTypes('users.role');
 ```
 
-**Note:** When unregistering a type that is referenced by other types or used in service method definitions, those methods will fail validation until the type is re-registered or the dependent types/methods are updated.
+**Note:** Service methods and types keep a reference to the type definitions they use. Unregister a type only after unregistering all services and types that reference it.
 
 ---
 
 ### setCertificate() {: #infinity.http.server.setCertificate_function .doc-function}
 
-Sets the SSL certificate for the current server instance using the corresponding files provided in the function parameters.
+Sets the SSL certificate for the current server instance using the corresponding files provided in the function parameters. Throws an error if the server was created without SSL. Files that do not exist are ignored.
 
 Signature:
 ```typescript
-setCertificate(certFile: string, keyFile: string, rootCertFile?: string, verify?: boolean): void;
+setCertificate( certFile: string, keyFile: string, rootCertFile?: string, verify?: boolean ): void
 ```
 
 Parameters:
@@ -2661,13 +2039,13 @@ Parameters:
   >The path to the certificate file to be used.
 
 - keyFile: `string`
-  >The path to the the key file to be used.
+  >The path to the key file to be used.
 
 - rootCertFile: `string`, optional
-  >The path to the the root certificate file to be used.
+  >The path to the root certificate file to be used.
 
 - verify: `boolean`, optional
-  >Whether to verify the validity of the certificate.
+  >If `true` (and a root certificate file is given), clients must present a valid SSL client certificate. Default: `false`.
 
 
 Example:
@@ -2829,7 +2207,7 @@ let version = infinity.http.client.version.jsonRpc1_1;
 
 ## infinity.http.request {: #infinity.http.request_namespace .doc-namespace}
 
-Read-only properties containing information from the incoming HTTP request.
+Read-only properties containing information from the incoming HTTP request. Only available inside scripts executed by a `custom` handler and inside service methods registered with `httpEnvironment: true` (for all server types: `infinity.http.server`, `infinity.http2.server` and `infinity.scgi.server`).
 
 <div class="doc-toc" markdown="1">
 
@@ -2848,6 +2226,7 @@ Read-only properties containing information from the incoming HTTP request.
 - [files](#infinity.http.request.files_property)
 - [gatewayInterface](#infinity.http.request.gatewayInterface_property)
 - [get](#infinity.http.request.get_property)
+- [headers](#infinity.http.request.headers_property)
 - [httpAccept](#infinity.http.request.httpAccept_property)
 - [httpAcceptCharSet](#infinity.http.request.httpAcceptCharSet_property)
 - [httpAcceptEncoding](#infinity.http.request.httpAcceptEncoding_property)
@@ -2857,7 +2236,8 @@ Read-only properties containing information from the incoming HTTP request.
 - [httpHost](#infinity.http.request.httpHost_property)
 - [httpIfMatch](#infinity.http.request.httpIfMatch_property)
 - [httpIfModifiedSince](#infinity.http.request.httpIfModifiedSince_property)
-- [httpIfNonMatch](#infinity.http.request.httpIfNonMatch_property)
+- [httpIfNoneMatch](#infinity.http.request.httpIfNoneMatch_property)
+- [httpIfUnmodifiedSince](#infinity.http.request.httpIfUnmodifiedSince_property)
 - [httpReferer](#infinity.http.request.httpReferer_property)
 - [httpUserAgent](#infinity.http.request.httpUserAgent_property)
 - [method](#infinity.http.request.method_property)
@@ -2895,6 +2275,7 @@ Read-only properties containing information from the incoming HTTP request.
 
 Type: `string`
 
+Gets the `boundary` parameter of the `content-type` HTTP-header value (multipart requests).
 
 ---
 
@@ -2910,7 +2291,7 @@ Gets the `content-disposition` HTTP-header value.
 
 Type: [`infinity.encoding`](infinity.encoding.md#infinity.encoding_enum)
 
-Gets the `content-encoding` HTTP-header value.
+Gets the character encoding preferred for the response, determined from the `accept-charset` HTTP-header value. If the request has no `accept-charset` header, the charset of the `content-type` header of the request is used (default: UTF-8). This is also the default value of [`infinity.http.response.encoding`](#infinity.http.response.encoding_property) in `custom` handler scripts.
 
 ---
 
@@ -2926,7 +2307,7 @@ Gets the filename parameter of the `Content-Disposition` HTTP-header value.
 
 Type: `number`
 
-Gets the `content-length` HTTP-header value.
+Gets the `content-length` HTTP-header value (`-1` if the header is missing).
 
 ---
 
@@ -2942,7 +2323,7 @@ Gets the contents of the body of the request.
 
 Type: `string`
 
-Gets the `transfer-encoding` HTTP-header value.
+Gets the `content-transfer-encoding` HTTP-header value.
 
 ---
 
@@ -2950,7 +2331,7 @@ Gets the `transfer-encoding` HTTP-header value.
 
 Type: `string`
 
-Gets the `content-type` HTTP-header value.
+Gets the `content-type` HTTP-header value (without parameters like `charset` or `boundary`).
 
 ---
 
@@ -2958,7 +2339,7 @@ Gets the `content-type` HTTP-header value.
 
 Type: [`infinity.http.cookiesArray`](#infinity.http.cookiesArray_interface)
 
-Gets cookie data.
+Gets the cookies sent with the request.
 
 ---
 
@@ -2966,7 +2347,7 @@ Gets cookie data.
 
 Type: `string`
 
-Gets the destination of the HTTP request
+Gets the `destination` HTTP-header value (used by WebDAV clients).
 
 ---
 
@@ -2991,7 +2372,15 @@ Gets the name and version of the gateway interface (only during SCGI operations)
 
 Type: [`infinity.http.valuesArray`](#infinity.http.valuesArray_interface)
 
-Gets the information out of the GET-part of the HTTP request.
+Gets the query parameters of the request URI as name-value pairs.
+
+---
+
+### headers {: #infinity.http.request.headers_property .doc-readonly}
+
+Type: [`infinity.http.valuesArray`](#infinity.http.valuesArray_interface)
+
+Gets all HTTP-headers of the request as name-value pairs.
 
 ---
 
@@ -3063,15 +2452,23 @@ Gets the `if-match` HTTP-header value.
 
 Type: `number`
 
-Gets the `if-modified-since` HTTP-header value.
+Gets the `if-modified-since` HTTP-header value as timestamp in milliseconds since 1970-01-01 (UTC).
 
 ---
 
-### httpIfNonMatch {: #infinity.http.request.httpIfNonMatch_property .doc-readonly}
+### httpIfNoneMatch {: #infinity.http.request.httpIfNoneMatch_property .doc-readonly}
 
 Type: `string`
 
 Gets the `if-none-match` HTTP-header value.
+
+---
+
+### httpIfUnmodifiedSince {: #infinity.http.request.httpIfUnmodifiedSince_property .doc-readonly}
+
+Type: `number`
+
+Gets the `if-unmodified-since` HTTP-header value as timestamp in milliseconds since 1970-01-01 (UTC).
 
 ---
 
@@ -3095,7 +2492,7 @@ Gets the `user-agent` HTTP-header value.
 
 Type: `string`
 
-Gets the HTTP request method.
+Gets the HTTP request method (e.g. `'GET'` or `'POST'`).
 
 ---
 
@@ -3103,7 +2500,7 @@ Gets the HTTP request method.
 
 Type: `string`
 
-Reports the value of the path information (if any) of the URL specified in the HTTP request message.
+In scripts of a `custom` handler: the URL decoded part of the request path following the path the handler is registered for (e.g. `'/123'` for a request to `/custom/123` with a handler registered for `/custom`).
 
 ---
 
@@ -3119,7 +2516,7 @@ Represents a translation of the `PathInfo` property to a fully qualified path on
 
 Type: [`infinity.http.valuesArray`](#infinity.http.valuesArray_interface)
 
-Gets the information out of the POST-part of the HTTP request.
+Gets the form fields of a request with the content type `application/x-www-form-urlencoded` or `multipart/form-data` as name-value pairs.
 
 ---
 
@@ -3127,7 +2524,7 @@ Gets the information out of the POST-part of the HTTP request.
 
 Type: [`infinity.http.rangeArray`](#infinity.http.rangeArray_interface)
 
-Gets the `range` HTTP-header value.
+Gets the byte ranges of the `range` HTTP-header value.
 
 ---
 
@@ -3175,7 +2572,7 @@ Gets the authenticated remote user name (only during SCGI operations).
 
 Type: `boolean`
 
-Indicates whether scgi is being used.
+Indicates whether the request was received by an `infinity.scgi.server`.
 
 ---
 
@@ -3183,7 +2580,7 @@ Indicates whether scgi is being used.
 
 Type: `string`
 
-Gets the `:scheme:` HTTP-header value.
+Gets the request scheme: `'HTTP'`, `'HTTPS'` (`infinity.http.server` with SSL) or `'SCGI'`.
 
 ---
 
@@ -3191,7 +2588,7 @@ Gets the `:scheme:` HTTP-header value.
 
 Type: `string`
 
-Gets the filename of the script being executed (only during SCGI operations).
+Gets the `SCRIPT_FILENAME` value sent by the web server (only during SCGI operations).
 
 ---
 
@@ -3199,7 +2596,7 @@ Gets the filename of the script being executed (only during SCGI operations).
 
 Type: `string`
 
-Gets the name of the script being executed.
+Gets the path of the request URI without the query string (during SCGI operations: the `SCRIPT_NAME` value sent by the web server).
 
 ---
 
@@ -3215,7 +2612,7 @@ Gets the local server address.
 
 Type: `string`
 
-Gets or sets server administrator information (only during SCGI operations).
+Gets the server administrator information sent by the web server (only during SCGI operations).
 
 ---
 
@@ -3263,7 +2660,7 @@ Gets the name representing the local server software.
 
 Type: `string`
 
-Gets the URI of the HTTP request.
+Gets the URI of the HTTP request (path and query string).
 
 
 
@@ -3271,7 +2668,7 @@ Gets the URI of the HTTP request.
 
 ## infinity.http.response {: #infinity.http.response_namespace .doc-namespace}
 
-The properties of the outgoing response from the INFINITY.JS server. Can be read and set. Undefined, unless used inside the file specified in the "alias" parameter of [registerHandler()](#infinity.http.server.registerHandler_function).
+The properties of the outgoing response from the INFINITY.JS server. Can be read and set. Only available inside scripts executed by a `custom` handler (see the `alias` parameter of [registerHandler()](#infinity.http.server.registerHandler_function)) and inside service methods registered with `httpEnvironment: true` (for all server types: `infinity.http.server`, `infinity.http2.server` and `infinity.scgi.server`). The values are applied to the response after the script or method has finished.
 
 <div class="doc-toc" markdown="1">
 
@@ -3280,6 +2677,7 @@ The properties of the outgoing response from the INFINITY.JS server. Can be read
 - [acceptRanges](#infinity.http.response.acceptRanges_property)
 - [cacheControl](#infinity.http.response.cacheControl_property)
 - [code](#infinity.http.response.code_property)
+- [contentDisposition](#infinity.http.response.contentDisposition_property)
 - [contentEncoding](#infinity.http.response.contentEncoding_property)
 - [contentFilename](#infinity.http.response.contentFilename_property)
 - [contentLanguage](#infinity.http.response.contentLanguage_property)
@@ -3331,7 +2729,15 @@ Gets or sets the `cache-control` HTTP-header value.
 
 Type: `number`
 
-Gets or sets the HTTP response code.
+Gets or sets the HTTP response status code.
+
+---
+
+### contentDisposition {: #infinity.http.response.contentDisposition_property}
+
+Type: `string`
+
+Gets or sets the `content-disposition` HTTP-header value.
 
 ---
 
@@ -3347,7 +2753,7 @@ Gets or sets the `content-encoding` HTTP-header value.
 
 Type: `string`
 
-Gets or sets the filename parameter of the `content-disposition` HTTP-header value.
+If set, the content of the file with this name is sent as response body (instead of [`contentText`](#infinity.http.response.contentText_property)). Ignored if [`contentStream`](#infinity.http.response.contentStream_property) has been set.
 
 ---
 
@@ -3369,9 +2775,9 @@ Gets or sets the `content-range` HTTP-header value.
 
 ### contentStream {: #infinity.http.response.contentStream_property}
 
-Type: `infinity.stream`
+Type: [`infinity.stream`](infinity.stream.md)
 
-Gets or sets the contents of the body of the response using a [infinity.stream](infinity.stream.md).
+Sets the contents of the body of the response using a [infinity.stream](infinity.stream.md). The complete content of the stream (from its beginning) is copied when the property is assigned, so later changes of the stream have no effect. This property is write-only. If set, [`contentFilename`](#infinity.http.response.contentFilename_property) and [`contentText`](#infinity.http.response.contentText_property) are ignored.
 
 ---
 
@@ -3379,7 +2785,7 @@ Gets or sets the contents of the body of the response using a [infinity.stream](
 
 Type: `string`
 
-Gets or sets the contents of the body of the response.
+Gets or sets the contents of the body of the response. The text is converted using the [`encoding`](#infinity.http.response.encoding_property) property.
 
 ---
 
@@ -3395,7 +2801,7 @@ Gets or sets the `content-type` HTTP-header value.
 
 Type: [`infinity.http.cookiesArray`](#infinity.http.cookiesArray_interface)
 
-Gets or sets cookie data.
+Gets or sets the cookies to be set by the response (`Set-Cookie` headers). Initially an empty array. If `path` is omitted, `'/'` is used.
 
 ---
 
@@ -3403,7 +2809,7 @@ Gets or sets cookie data.
 
 Type: `number`
 
-Gets or sets the `date` HTTP-header value.
+Gets or sets the `date` HTTP-header value as timestamp in milliseconds since 1970-01-01 (UTC).
 
 ---
 
@@ -3411,7 +2817,7 @@ Gets or sets the `date` HTTP-header value.
 
 Type: [`infinity.encoding`](infinity.encoding.md#infinity.encoding_enum)
 
-Gets or sets the encoding of the HTTP response.
+Gets or sets the encoding used to convert [`contentText`](#infinity.http.response.contentText_property) to bytes.
 
 ---
 
@@ -3427,7 +2833,7 @@ Gets or sets the `etag` HTTP-header value.
 
 Type: `number`
 
-Gets or sets the `expires` HTTP-header value.
+Gets or sets the `expires` HTTP-header value as timestamp in milliseconds since 1970-01-01 (UTC).
 
 ---
 
@@ -3435,7 +2841,7 @@ Gets or sets the `expires` HTTP-header value.
 
 Type: [`infinity.http.valuesArray`](#infinity.http.valuesArray_interface)
 
-Gets or sets additional headers inside a [valuesArray](#infinity.http.valuesArray_interface).
+Gets or sets additional response headers as name-value pairs. Initially an empty array.
 
 ---
 
@@ -3443,7 +2849,7 @@ Gets or sets additional headers inside a [valuesArray](#infinity.http.valuesArra
 
 Type: `boolean`
 
-Gets or sets the setting for not logging the request if it takes longer than the slowRequestTime setting, set during the server instance creation.
+If set to `true`, the request is not logged as slow request even if it takes longer than the `slowRequestTime` set during the server instance creation.
 
 ---
 
@@ -3451,7 +2857,7 @@ Gets or sets the setting for not logging the request if it takes longer than the
 
 Type: `number`
 
-Gets or sets the `last-modified` HTTP-header value.
+Gets or sets the `last-modified` HTTP-header value as timestamp in milliseconds since 1970-01-01 (UTC).
 
 ---
 
@@ -3536,32 +2942,25 @@ Gets or sets the `WWW-Authenticate` HTTP-header value.
 Values:
 
 - custom: `0`
-  >A custom handler to be defined in a file, specified in the third function parameter of [registerHandler()](#infinity.http.server.registerHandler_function).
+  >A custom handler: the script file specified in the third function parameter (`alias`) of [registerHandler()](#infinity.http.server.registerHandler_function) is executed for each request. Inside the script, [`infinity.http.request`](#infinity.http.request_namespace) and [`infinity.http.response`](#infinity.http.response_namespace) are available.
 
 - staticFile: `1`
-  >A handler for serving static file content. Prefers showing the index.html file.
-
+  >A handler for serving static file content from the folder specified in the `alias` parameter. For requests to a folder, the `index.html` file of the folder is served.
 
 - jsonRpc: `2`
-  >A handler for requests according to the JSON-RPC protocol.
+  >A handler for requests according to the JSON-RPC protocol (calls methods of the registered services).
 
 - rest: `3`
-  >A handler for REST-requests.
+  >A handler for REST-requests (calls methods of the registered services according to their `rest` mapping).
 
 - api: `4`
-  >A handler for requests to an API.
+  >A handler that returns a JSON-WSP description of all registered services and methods (`GET` requests).
 
-- webDav: `5`
-  >A handler for requests according to the WebDAV protocol (not implemented yet).
+- status: `5`
+  >A handler for server-status requests, returning server and resource usage information (version, connection and request counters, CPU, memory and disk usage) as JSON.
 
-- cardDav: `6`
-  >A handler for requests according to the CardDAV protocol (not implemented yet).
-
-- calDav: `7`
-  >A handler for requests according to the CalDAV protocol (not implemented yet).
-
-- status: `8`
-  >A handler for server-status requests, showing server and resource usage information.
+- spa: `6`
+  >A handler for single page applications: like `staticFile`, but requests for files that do not exist are answered with the `index.html` (or `index.htm`) file of the `alias` folder (a request path without trailing `/` is first redirected with status code `301` to the same path with trailing `/`).
 
 Example:
 
@@ -3578,7 +2977,7 @@ let handler = infinity.http.server.handler.custom;
 
 Values:
 
-- tls1_0: `2`
+- tls1: `2`
   >Specifies the usage of TLS 1.0.
 
 - tls1_1: `3`
@@ -3619,7 +3018,7 @@ An array containing objects with cookie data inside its properties.
 - #### value
   >Type: `string`. The value of a cookie field.
 - #### expires
-  >Type: `number`. The expiration date for the cookie.
+  >Type: `number`. The expiration date for the cookie as timestamp in milliseconds since 1970-01-01 (UTC).
 - #### path
   >Type: `string`. The storage path for the cookie.
 - #### domain
@@ -3649,29 +3048,33 @@ An array containing objects with data inside its properties.
 
 ## formDataArray {: #infinity.http.formDataArray_interface .doc-interface}
 
-Extends: `Array<{fieldName: string, fileName: string, fieldValue: string, charset: string, contentType: string}>`
+Extends: `Array<{fieldName: string, fileName?: string, fieldValue?: string|infinity.stream, charset?: string, contentType?: string}>`
 
-An array containing objects with data inside its properties.
+An array containing objects with data inside its properties. Depending on the given properties, each element is sent as:
+
+- stream attachment, if `fieldValue` is an `infinity.stream`,
+- text field, if `fieldValue` is a non-empty string (sent as binary field without content type if neither `charset` nor `contentType` is given),
+- file attachment, if `fieldValue` is not given (or empty) and `fileName` is given.
 
 ### Properties:
 - #### fieldName
-  >Type: `string`. The name of the form field.
+  >Type: `string`. The name of the form field (required).
 - #### fieldValue
-  >Type: `string` or `infinity.stream`. The value of the form field. If an `infinity.stream` is used, then the form field will be a file attachment with the content being read from the stream and the filename being taken from the `fileName` property.
+  >Type: `string` or `infinity.stream`, optional. The value of the form field. If an `infinity.stream` is used, then the form field will be a file attachment with the content being read from the stream and the filename being taken from the `fileName` property.
 - #### fileName
-  >Type: `string`. The path to a file that will be transmitted in the form data. If an `infinity.stream` is used as `fieldValue` then the content will be read from the stream instead of the file. The `fileName` will then just be used as the filename for the form field.
+  >Type: `string`, optional. The path to a file that will be transmitted in the form data (only used if no `fieldValue` is given). If an `infinity.stream` is used as `fieldValue` then the content will be read from the stream instead of the file. The `fileName` will then just be used as the filename for the form field.
 - #### charset
-  >Type: `string`. The character encoding of the form field.
+  >Type: `string`, optional. The character encoding of the form field.
 - #### contentType
-  >Type: `string`. The MIME-Type of the form field.
+  >Type: `string`, optional. The MIME-Type of the form field.
 
 ---
 
 ## headerArray {: #infinity.http.headerArray_interface .doc-interface}
 
-Extends: ` Array<{name: string, value: string}>{}`
+Extends: `Array<{name: string, value: string}>`
 
-An array of objects containing name-value string pairs.
+An array of objects containing name-value string pairs (HTTP-header names and values).
 
 ---
 
@@ -3685,13 +3088,13 @@ An array containing objects with data inside its properties.
 - #### name
   >Type: `string`. The name of the function.
 - #### params
-  >Type: `Array<string>`, optional. The function parameters.
+  >Type: `Array<string>`, optional. The function parameters in the format `'name: type'` or `'name?: type'` (optional parameter), see [registerService()](#infinity.http.server.registerService_function).
 - #### result
-  >Type: `any`, optional. The return type of the function result.
+  >Type: `any`, optional. The declared return type of the function result (only used for the description of the `api` handler, not validated).
 - #### rest
-  >Type: `string`, optional. The implied REST method for the function call.
+  >Type: `string`, optional. The REST verb the function is mapped to: `'get'`, `'getList'`, `'post'`, `'put'` or `'delete'`.
 - #### httpEnvironment
-  >Type: `boolean`, optional.  If set to true, the [`infinity.http.request`](#infinity.http.request_namespace) values will be provided.
+  >Type: `boolean`, optional.  If set to true, [`infinity.http.request`](#infinity.http.request_namespace) and [`infinity.http.response`](#infinity.http.response_namespace) are available inside the function.
 
 
 ---
@@ -3723,6 +3126,26 @@ An array containing objects with data inside its properties.
 Extends: `Array<string>`
 
 An array of strings.
+
+---
+
+## typesArray {: #infinity.http.typesArray_interface .doc-interface}
+
+Extends: `Array<{name: string, kind: string, values?: Array<string>, properties?: Array<string>, of?: string}>`
+
+An array of custom type definitions, see [registerTypes()](#infinity.http.server.registerTypes_function).
+
+### Properties:
+- #### name
+  >Type: `string`. The name of the type (e.g. `'users.user'`).
+- #### kind
+  >Type: `string`. The kind of the type: `'enum'`, `'object'` or `'array'`.
+- #### values
+  >Type: `Array<string>`, optional. Only for kind `'enum'`: the enum values in the format `'name = number'`.
+- #### properties
+  >Type: `Array<string>`, optional. Only for kind `'object'`: the properties in the format `'name: type'` or `'name?: type'` (optional property).
+- #### of
+  >Type: `string`, optional. Only for kind `'array'`: the type of the array elements.
 
 ---
 

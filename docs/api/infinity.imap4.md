@@ -16,6 +16,8 @@ Module: `infinity.imap4`
 
 - [mailbox](#infinity.imap4.mailbox_interface)
 - [mailboxArray](#infinity.imap4.mailboxArray_interface)
+- [messageFlags](#infinity.imap4.messageFlags_interface)
+- [searchCriteria](#infinity.imap4.searchCriteria_interface)
 
 </div>
 
@@ -119,7 +121,7 @@ try {
 
 Type: `boolean`
 
-Allows the deprecated ssl unsafe legacy renegotiation. This should be avoided and the server's ssl version should be fixed, instead. If that is not possible, then this option can be used to let the IMAP4 client establish a connection nonetheless.
+Allows the deprecated ssl unsafe legacy renegotiation. This should be avoided and the server's ssl version should be fixed, instead. If that is not possible, then this option can be used to let the IMAP4 client establish a connection nonetheless. Default: `false`.
 
 ---
 
@@ -127,7 +129,7 @@ Allows the deprecated ssl unsafe legacy renegotiation. This should be avoided an
 
 Type: `infinity.imap4.client.authMode`
 
-Gets and sets the authorization mode for the IMAP4 client to use, according to [`infinity.imap4.client.authMode`](#infinity.imap4.client.authMode_enum)
+Gets and sets the authorization mode for the IMAP4 client to use, according to [`infinity.imap4.client.authMode`](#infinity.imap4.client.authMode_enum). Default: `userPass`.
 
 ---
 
@@ -135,7 +137,9 @@ Gets and sets the authorization mode for the IMAP4 client to use, according to [
 
 Type: `infinity.imap4.client.encryptMode`
 
-Gets and sets the encryption mode for the IMAP4 client to use according to [`infinity.imap4.client.encryptMode`](#infinity.imap4.client.encryptMode_enum)
+Gets and sets the encryption mode for the IMAP4 client to use according to [`infinity.imap4.client.encryptMode`](#infinity.imap4.client.encryptMode_enum). Default: `none`.
+
+With `sslTls`, the client uses implicit TLS if [`port`](#infinity.imap4.client.port_property) is `993`, and explicit TLS (STARTTLS) on any other port. The server must offer STARTTLS, otherwise `connect()` fails (since 3.11; before, the client went on unencrypted and sent the login data in plain text).
 
 ---
 
@@ -159,7 +163,7 @@ Gets and sets the password for authorization.
 
 Type: `number`
 
-Gets and sets the communication port of the IMAP4 server.
+Gets and sets the communication port of the IMAP4 server. Default: `143`.
 
 ---
 
@@ -167,7 +171,7 @@ Gets and sets the communication port of the IMAP4 server.
 
 Type: `number`
 
-Gets and sets the connection timeout in milliseconds.
+Gets and sets the timeout in milliseconds, used both for connecting and for reading server responses. Default: `5000`.
 
 ---
 
@@ -175,7 +179,7 @@ Gets and sets the connection timeout in milliseconds.
 
 Type: `boolean`
 
-Allows deprecated, unsafe ssl connections. This should be avoided and the server's ssl version should be fixed, instead. If that is not possible, then this option can be used to let the IMAP4 client establish a connection nonetheless.
+Allows deprecated, unsafe ssl connections. This should be avoided and the server's ssl version should be fixed, instead. If that is not possible, then this option can be used to let the IMAP4 client establish a connection nonetheless. Default: `false`.
 
 ---
 
@@ -191,7 +195,7 @@ Gets and sets the username for authorization.
 
 Type: `boolean`
 
-This option will turn on ssl certificate validation, which will result in a connection error if the server's ssl certificate is not valid (e.g. self-signed).
+This option will turn on ssl certificate validation, which will result in a connection error if the server's ssl certificate is not valid (e.g. self-signed). Default: `false`.
 
 ---
 
@@ -379,7 +383,7 @@ myClient.deleteMailbox('Archive');
 
 ### disconnect() {: #infinity.imap4.client.disconnect_function .doc-function}
 
-Logs out and disconnects from the server.
+Logs out and closes the connection; the client can `connect()` again afterwards. If a command failed in a way that leaves the connection out of step (e.g. an unexpected server response), the client resynchronizes it before the next command, or closes it if that is not possible.
 
 Signature:
 ```typescript
@@ -464,7 +468,7 @@ if (myClient.flags(1).seen)
   console.log('Message 1 has been read');
 ```
 
-
+---
 
 ### free() {: #infinity.imap4.client.free_function .doc-function}
 
@@ -505,7 +509,7 @@ console.debug(mailboxes[0]);
 
 ### mailboxSeparator() {: #infinity.imap4.client.mailboxSeparator_function .doc-function}
 
-Returns the character the server uses to separate the levels of the mailbox hierarchy (e.g. `.` in `INBOX.Archive` or `/`), as reported with the last [`listMailboxes()`](#infinity.imap4.client.listMailboxes_function). Returns an empty string if the server has no hierarchy or no list was requested yet.
+Returns the character the server uses to separate the levels of the mailbox hierarchy (e.g. `.` in `INBOX.Archive` or `/`), as reported with the last [`listMailboxes()`](#infinity.imap4.client.listMailboxes_function). Returns an empty string if the server reported no hierarchy. Before the first [`listMailboxes()`](#infinity.imap4.client.listMailboxes_function), `/` is returned, so call it after listing the mailboxes.
 
 Signature:
 ```typescript
@@ -521,7 +525,7 @@ let names = myClient.listMailboxes();
 let separator = myClient.mailboxSeparator();
 ```
 
-
+---
 
 ### renameMailbox() {: #infinity.imap4.client.renameMailbox_function .doc-function}
 
@@ -553,11 +557,12 @@ myClient.renameMailbox('Archive', 'Archive 2024');
 
 ### retrieve() {: #infinity.imap4.client.retrieve_function .doc-function}
 
-Retrieves a raw (undecoded) message from the currently selected mailbox and marks it as read (sets the `\Seen` flag).
+Retrieves a raw (undecoded) message from the currently selected mailbox and marks it as read (sets the `\Seen` flag). Without a filename the message is returned as a string, otherwise it is written to the file and nothing is returned. The message is returned as stored on the server (before 3.11 it was in SMTP transfer form: lines starting with `.` doubled and an additional final line `.`).
 
 Signature:
 ```typescript
-retrieve( msgNum: number, fileName?: string ): string
+retrieve( msgNum: number ): string
+retrieve( msgNum: number, filename: string ): void
 ```
 
 Parameters:
@@ -565,11 +570,11 @@ Parameters:
 - msgNum: `number`
   >The number of the message to retrieve.
 
-- fileName: `string`, optional
+- filename: `string`, optional
   >If a filename is specified, then the message will be saved to that file. The filename can be relative (location relative to the folder with the used INFINITY.JS executable file) or an absolute path.
 
 
-Return type: `string`
+Return type: `string` or `void`
 
 Example:
 
@@ -582,11 +587,12 @@ myClient.retrieve(1, 'message.eml');
 
 ### retrievePeek() {: #infinity.imap4.client.retrievePeek_function .doc-function}
 
-Retrieves a raw (undecoded) message from the currently selected mailbox without marking it as read (leaves the `\Seen` flag unchanged).
+Retrieves a raw (undecoded) message from the currently selected mailbox without marking it as read (leaves the `\Seen` flag unchanged). Without a filename the message is returned as a string, otherwise it is written to the file and nothing is returned. Like [`retrieve()`](#infinity.imap4.client.retrieve_function), the message is returned as stored on the server.
 
 Signature:
 ```typescript
-retrievePeek( msgNum: number, fileName?: string ): string
+retrievePeek( msgNum: number ): string
+retrievePeek( msgNum: number, filename: string ): void
 ```
 
 Parameters:
@@ -594,11 +600,11 @@ Parameters:
 - msgNum: `number`
   >The number of the message to retrieve.
 
-- fileName: `string`, optional
+- filename: `string`, optional
   >If a filename is specified, then the message will be saved to that file. The filename can be relative (location relative to the folder with the used INFINITY.JS executable file) or an absolute path.
 
 
-Return type: `string`
+Return type: `string` or `void`
 
 Example:
 
@@ -610,7 +616,7 @@ let messageText = myClient.retrievePeek(1);
 
 ### retrieveText() {: #infinity.imap4.client.retrieveText_function .doc-function}
 
-Retrieves only the text body of the specified message from the currently selected mailbox.
+Retrieves only the body of the specified message (everything after the header, IMAP `BODY[TEXT]`) from the currently selected mailbox. The body is returned as sent by the server, i.e. for multipart messages including all MIME parts and boundaries, without transfer decoding. Like [`retrieve()`](#infinity.imap4.client.retrieve_function), this marks the message as read (sets the `\Seen` flag).
 
 Signature:
 ```typescript
@@ -657,7 +663,7 @@ Example:
 let numbers = myClient.search({ since: Date.now() - 30 * 24 * 3600 * 1000, seen: false });
 ```
 
-
+---
 
 ### selectMailbox() {: #infinity.imap4.client.selectMailbox_function .doc-function}
 
@@ -687,7 +693,7 @@ console.debug(inbox.totalMsgs + ' messages, ' + inbox.unseenMsgs + ' unseen');
 
 ### size() {: #infinity.imap4.client.size_function .doc-function}
 
-Returns the size of the specified message in bytes, or the total size of the currently selected mailbox if no message number is specified.
+Returns the size of the specified message in bytes, or the total size of the currently selected mailbox if no message number is specified. Returns `-1` if the size cannot be determined.
 
 Signature:
 ```typescript
@@ -734,7 +740,7 @@ Example:
 let messageUid = myClient.uid(1);
 ```
 
-
+---
 
 ### uidSearch() {: #infinity.imap4.client.uidSearch_function .doc-function}
 
@@ -758,8 +764,6 @@ Example:
 ```typescript
 let allUids = myClient.uidSearch();
 ```
-
-
 
 ---
 
@@ -843,7 +847,7 @@ An object describing the status of an IMAP4 mailbox, as returned by [`selectMail
 - `name`: `string` - the name of the mailbox
 - `totalMsgs`: `number` - the total number of messages in the mailbox
 - `recentMsgs`: `number` - the number of messages with the `\Recent` flag set
-- `unseenMsgs`: `number` - the number of messages that have not been read yet
+- `unseenMsgs`: `number` - the number of messages that have not been read yet (requested with `STATUS`; before 3.11 always `0` for `selectMailbox()`/`examineMailbox()`)
 - `firstUnseenMsg`: `number` - the message number of the first unseen message
 - `uidNext`: `string` - the UID that will be assigned to the next message
 - `uidValidity`: `string` - the UID validity value of the mailbox

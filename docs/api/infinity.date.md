@@ -49,7 +49,7 @@ console.debug(abbreviation);
 console.debug(id);
 //Asia/Tokyo
 
-console.debug(infinity.date.formatLocal('d-m-Y', infinity.date.now('Europe/Berlin')));
+console.debug(infinity.date.formatLocal('d-m-yy', infinity.date.now('Europe/Berlin')));
 //27-4-21
 
 let localTimeDate = infinity.date.formatLocal('dd-mm-yyyy hh:nn:ss', 1893456000000);
@@ -73,7 +73,7 @@ console.debug(ISO8601time);
 
 ## abbreviation() {: #infinity.date.abbreviation_function .doc-function}
 
-Returns the "GMT abbreviation for the given time zone.
+Returns the abbreviation for the given time zone.
 
 Signature:
 ```
@@ -129,7 +129,7 @@ console.debug(displayName);
 
 ## formatLocal() {: #infinity.date.formatLocal_function .doc-function}
 
-Returns the time formatted according to the given `format` string, considering only the local time zone.
+Returns the timestamp formatted according to the given `format` string. No time zone conversion is applied: the timestamp is formatted as it is, so it should already represent local time (e.g. a value returned by [`now()`](#infinity.date.now_function) or [`toLocalTime()`](#infinity.date.toLocalTime_function)). Use [`formatUniversal()`](#infinity.date.formatUniversal_function) to format a UTC timestamp for a specific time zone.
 
 Signature:
 ```
@@ -151,7 +151,6 @@ Example:
 
 ```typescript
 infinity.loadModule('infinity.date');
-//local time zone: Europe/Berlin
 let localTimeDate = infinity.date.formatLocal('dd-mm-yyyy hh:nn:ss', 1893456000000);
 console.debug(localTimeDate);
 //01-01-2030 00:00:00
@@ -161,7 +160,7 @@ console.debug(localTimeDate);
 
 ## formatUniversal() {: #infinity.date.formatUniversal_function .doc-function}
 
-Returns the time formatted according to the given `format` string, considering the given time zone.
+Converts the given UTC timestamp to the local time of the given time zone and returns it formatted according to the given `format` string.
 
 Signature:
 ```
@@ -177,7 +176,7 @@ Parameters:
   >The date format according to [Date and time formats](#infinity.date.dateTimeFormats).
 
 - value: `number`
-  >The timestamp which should be returned as a formatted date string.
+  >The UTC timestamp (milliseconds since the Unix Epoch) which should be returned as a formatted date string.
 
 
 Return type: `string`
@@ -284,7 +283,7 @@ if ( infinity.date.isStandardTime(timeZone, local) ) {
 
 ## listAliases() {: #infinity.date.listAliases_function .doc-function}
 
-Returns a list of all time zone aliases that are available within INFINITY.JS date.
+Returns a list of all time zone aliases that are available within INFINITY.JS date (e.g. `US/Eastern`, `W. Europe Standard Time`). Before 3.11 `listAliases()` and [listTimeZones()](#infinity.date.listTimeZones_function) returned each other's list.
 
 Signature:
 ```
@@ -304,7 +303,7 @@ let aliases = infinity.date.listAliases();
 
 ## listTimeZones() {: #infinity.date.listTimeZones_function .doc-function}
 
-Returns a list of all time zones that are available within INFINITY.JS date.
+Returns a list of the IDs of all time zones that are available within INFINITY.JS date (e.g. `Europe/Berlin`). Before 3.11 `listTimeZones()` and [listAliases()](#infinity.date.listAliases_function) returned each other's list.
 
 Signature:
 ```
@@ -324,7 +323,7 @@ let timeZones = infinity.date.listTimeZones();
 
 ## now() {: #infinity.date.now_function .doc-function}
 
-Returns a timestamp representing the current time in milliseconds starting at the Unix Epoch.
+Returns a timestamp representing the current time in milliseconds starting at the Unix Epoch. By default, the returned value represents the current local time (wall clock) of the given time zone; if `asUtc` is `true`, the current UTC time is returned and the time zone is ignored.
 
 Signature:
 ```
@@ -450,7 +449,7 @@ Returns the offset in milliseconds of the given timezone from Coordinated Univer
 
 Signature:
 ```
-utcOffset( timeZone: string ): string
+utcOffset( timeZone: string ): number
 ```
 
 Parameters:
@@ -459,7 +458,7 @@ Parameters:
   >The name of the time zone for which the offset should be retrieved.
 
 
-Return type: `string`
+Return type: `number`
 
 Example:
 
@@ -477,7 +476,7 @@ let offset = infinity.date.utcOffset('Europe/Berlin');
 
 ---
 
-## nullTimestamp {: #infinity.date.nullTimestamp_property .doc-property}
+## nullTimestamp {: #infinity.date.nullTimestamp_property .doc-property .doc-readonly}
 
 Type: `number`
 
@@ -487,7 +486,14 @@ as `infinity.date.nullTimestamp` in INFINITY.JS (and not `0`). So, when checking
 `infinity.date.nullTimestamp` and not to `0`. A value of `0` still represents `1970-01-01 00:00:00`, because INFINITY.JS uses unix epoch
 timestamps. The difference is just in the way the `0000-00-00 00:00:00` date/time is interpreted as a timestamp.
 
-Note: the `nullTimestamp` represents `1899-12-31 00:00:00`.
+Note: the value of `nullTimestamp` is `-62135683200000`, which represents `0000-12-31 00:00:00` UTC.
+
+Example:
+
+```typescript
+infinity.loadModule('infinity.date');
+let timestamp = infinity.date.nullTimestamp;
+```
 
 
 

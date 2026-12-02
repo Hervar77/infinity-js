@@ -8,13 +8,17 @@ A concise reference for common INFINITY.JS operations and patterns.
 
 ### Basic Project Structure
 ```
-project/
-  ts/              # TypeScript source files
-    main.ts        # Entry point
-    services/      # Service modules
-  js/              # Compiled JavaScript (output)
-  web/             # Static web content (optional)
-  tsconfig.json    # TypeScript configuration
+bin/
+  win-x64/         # Runtime for Windows x64
+  linux-x64/       # Runtime for Linux x64
+  resources/       # infinity.d.ts (type definitions)
+  my-app/          # Your project, next to the platform folders
+    ts/            # TypeScript source files
+      main.ts      # Entry point
+      services/    # Service modules
+    js/            # Compiled JavaScript (output)
+    web/           # Static web content (optional)
+    tsconfig.json  # TypeScript configuration
 ```
 
 ### TypeScript Configuration (tsconfig.json)
@@ -24,28 +28,52 @@ project/
     "target": "es5",
     "lib": ["es5"],
     "module": "none",
+    "types": [],
     "outDir": "js/",
     "emitBOM": true,
     "sourceMap": true
   },
   "include": [
-    "../../resources/infinity.d.ts",
-    "**/*"
+    "../resources/infinity.d.ts",
+    "ts/**/*"
   ]
 }
 ```
 
+The `infinity.d.ts` path depends on the folder depth: `../resources/infinity.d.ts` for `bin/my-app`, `../../resources/infinity.d.ts` for `bin/examples/<name>`.
+
 ### Running Your Application
 ```bash
+# Relative script paths are resolved against the folder of the executable
+
 # Windows
-dist\bin\win-x64\infinity.exe -console js/main.js
+bin\win-x64\infinity.exe -console ../my-app/js/main.js
 
 # Linux
-dist/bin/linux-x64/infinity -console js/main.js
+bin/linux-x64/infinity -console ../my-app/js/main.js
 
-# With debugging (port 9090)
-infinity.exe -debug js/main.js
+# With remote debugger (default port 9090, start paused)
+infinity -console -debug -port 9090 -paused ../my-app/js/main.js
+
+# List modules / show help and version
+infinity -listModules
+infinity -help
 ```
+
+| Option | Description |
+|--------|-------------|
+| `-console` | Run as console application with standard output |
+| `-interactive` | Interactive mode (JavaScript shell) |
+| `-listModules` | List all available runtime modules and extensions |
+| `-debug` | Start with the remote debug server (also disables the script cache) |
+| `-port <n>` | Debugger TCP port (default 9090, value as separate argument: `-port 9091`) |
+| `-paused` | Start the debugger paused |
+| `-disableScriptCache` | Reload modified script files from disk |
+| `-disableOpcodeCache` | Disable bytecode caching |
+| `-disableLogFile` | No log file output |
+| `-disableHeader` | No startup header |
+| `-reportMemoryLeaks` | Report memory leaks on exit (Windows) |
+| `-help`, `-h`, `-?` | Show help |
 
 ---
 
@@ -59,9 +87,11 @@ infinity.loadModule('infinity.crypto');
 infinity.loadModule('infinity.fileSystem');
 ```
 
+Always available without `loadModule()`: `console`, `infinity.include()`, `infinity.sleep()`, `infinity.terminated`, `infinity.current`, `infinity.os`, `infinity.event`, `infinity.lock`, `infinity.encoding` and `infinity.fileMode`. See the [API reference](api/index.md#modules) for the module of each namespace.
+
 ### File Inclusion
 ```typescript
-// Include compiled JavaScript files
+// Include compiled JavaScript files (paths relative to the main program folder)
 infinity.include('core/database.js');
 infinity.include('services/users.js');
 ```
@@ -70,25 +100,32 @@ infinity.include('services/users.js');
 ```typescript
 // Check termination flag
 while (!infinity.terminated) {
-  infinity.sleep(250);  // Sleep 250ms
+  infinity.event.processQueue();  // Process queued events
+  infinity.sleep(25);             // Sleep 25ms
 }
 
-// Terminate application
+// Terminate application (optional exit code of the process)
 infinity.terminate();
+infinity.terminate(1);
+
+// Runtime version, e.g. "3.11.285"
+console.info('Version: ' + infinity.version);
 
 // Garbage collection
 infinity.gc();
 
-// Process events (for UI)
+// Execute pending calls from threads in the main thread,
+// e.g. the onTerminated callback of infinity.thread (main thread only)
 infinity.processEvents();
 ```
 
 ### Important Paths
 ```typescript
+infinity.current.run    // Folder of the INFINITY.JS executable
 infinity.current.root   // Main program folder
 infinity.current.temp   // Temp folder
-infinity.current.dir    // Current directory
-infinity.current.file   // Current file
+infinity.current.dir    // Folder of the currently executed script
+infinity.current.file   // File name of the currently executed script
 ```
 
 ---
@@ -139,6 +176,9 @@ let ext = infinity.fileName.extension('file.txt');
 let full = infinity.fileName.expand('../relative/path.txt');
 ```
 
+!!! note
+    Relative file paths in the file system functions are resolved against the folder of the executable (the current directory of the process). Use `infinity.current.root` to build paths relative to your main program, e.g. `infinity.current.root + '../data.txt'`.
+
 ---
 
 ## HTTP Server
@@ -157,8 +197,11 @@ let server = new infinity.http.server(
   1024,      // Max connections
   64,        // Pool size
   104857600, // Max content length (100MB)
-  5.0        // Slow request time
+  5.0        // Slow request time (seconds)
 );
+
+// Own certificate (default: test certificate resources/infinity.crt + infinity.key)
+server.setCertificate(infinity.current.root + '../cert/server.crt', infinity.current.root + '../cert/server.key');
 
 // Static files
 server.registerHandler(infinity.http.server.handler.staticFile, '/', '../web/');
@@ -227,12 +270,14 @@ function upload(filename: string) {
   // Response
   infinity.http.response.code = 200;
   infinity.http.response.contentType = 'application/json';
-  infinity.http.response.setCookie('session', 'abc123');
+  infinity.http.response.cookies.push({name: 'theme', value: 'dark', expires: Date.now() + 86400000, path: '/', domain: ''});
 }
 ```
 
 ### HTTP Client
 ```typescript
+infinity.loadModule('infinity.http');
+
 let client = new infinity.http.client();
 client.timeout = 30000;
 client.userAgent = 'MyApp/1.0';
@@ -264,16 +309,26 @@ try {
   // SQLite
   db.specificOptions['Direct'] = true;
   db.specificOptions['UseUnicode'] = true;
-  db.connect(infinity.database.provider.sqlite, '', 0, 'database.db');
+  db.specificOptions['ForceCreateDatabase'] = true;
+  db.connect(infinity.database.provider.sqlite, '', 0, infinity.current.root + '../database.db');
 
-  // MySQL
-  db.connect(infinity.database.provider.mysql, 'localhost', 3306, 'dbname', 'user', 'pass');
+  // MySQL / MariaDB
+  // db.connect(infinity.database.provider.mysql, 'localhost', 3306, 'dbname', 'user', 'pass');
 
   // PostgreSQL
-  db.connect(infinity.database.provider.postgresql, 'localhost', 5432, 'dbname', 'user', 'pass');
+  // db.connect(infinity.database.provider.postgresql, 'localhost', 5432, 'dbname', 'user', 'pass');
 
   // SQL Server
-  db.connect(infinity.database.provider.sqlserver, 'localhost', 1433, 'dbname', 'user', 'pass');
+  // db.connect(infinity.database.provider.sqlserver, 'localhost', 1433, 'dbname', 'user', 'pass');
+
+  // Connection pooling (set before connect)
+  // db.pooling = true;
+  // db.minPoolSize = 5;
+  // db.maxPoolSize = 20;
+
+  // ... queries ...
+
+  db.disconnect();
 } finally {
   db.free();
 }
@@ -288,19 +343,18 @@ db.execute('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)');
 db.sql = 'SELECT * FROM users WHERE id = :id AND name = :name';
 db.setParamValue('id', 1);
 db.setParamValue('name', 'John');
-db.execute();
 
 // Fetch results
 if (db.execute()) {
   while (!db.eof()) {
     let id = db.result('id');
     let name = db.result('name');
-    console.log(id, name);
+    console.log(id + ': ' + name);
     db.next();
   }
 }
 
-// Single row as object
+// Current row as object
 let user = db.rowObject();
 ```
 
@@ -319,7 +373,7 @@ try {
 
 ### NoSQL Operations
 ```typescript
-infinity.loadModule('infinity.database');
+infinity.loadModule('infinity.noSql');
 
 // Create collection
 infinity.noSql.create('users');
@@ -333,7 +387,7 @@ let id = infinity.noSql.insert('users', {
 
 // Find
 let results = infinity.noSql.find('users',
-  ['age', '>=', 18],  // Query
+  [['age', '>=', 18]],  // Query
   'username',         // Order by
   infinity.noSql.orderDirection.ascending,
   0,                  // Offset
@@ -388,18 +442,23 @@ let decrypted = infinity.aes256.decrypt(encrypted, 'password');
 
 // RSA
 let keys = infinity.rsa.generateKeys(2048);
-let encrypted = infinity.rsa.encrypt('data', keys.public);
-let decrypted = infinity.rsa.decrypt(encrypted, keys.private);
+let rsaEncrypted = infinity.rsa.encrypt('data', keys.public);
+let rsaDecrypted = infinity.rsa.decrypt(rsaEncrypted, keys.private);
 
 // Digital signature
 let signature = infinity.rsa.hashAndSign('data', keys.private,
   infinity.crypto.algorithm.sha256);
-let valid = infinity.rsa.hashAndVerify('data', keys.public, signature,
+let signatureValid = infinity.rsa.hashAndVerify('data', keys.public, signature,
   infinity.crypto.algorithm.sha256);
+
+// Random values
+let token = infinity.random.characters(32);
 ```
 
 ### Encoding
 ```typescript
+infinity.loadModule('infinity.encoding');
+
 // Base64
 let encoded = infinity.base64.encode('text', infinity.encoding.utf8);
 let decoded = infinity.base64.decode(encoded, infinity.encoding.utf8);
@@ -421,10 +480,15 @@ let text = infinity.hex.decode(hex);
 ```typescript
 infinity.loadModule('infinity.thread');
 
+// Script path relative to the main program folder
 let thread = new infinity.thread('worker.js',
   infinity.thread.priority.normal,
-  function(result, error) {
-    console.log('Thread finished:', result, error);
+  // Executed in the main thread after the thread has finished
+  function(result: any, error: string): void {
+    if (error)
+      console.error('Thread error: ' + error);
+    else
+      console.info('Thread finished: ' + JSON.stringify(result));
   }
 );
 
@@ -432,16 +496,19 @@ thread.start();
 
 // Wait for completion or terminate
 while (!infinity.terminated && !thread.terminated) {
+  infinity.processEvents();  // Runs the callback (main thread only)
   infinity.sleep(100);
 }
 
-thread.stop();
+thread.stop();  // Sets infinity.threadTerminated in the thread and waits for it
 ```
 
 ### Thread Script (worker.js)
 ```typescript
+infinity.loadModule('infinity.thread');  // Needed for infinity.thread.result
+
 // Check thread termination
-while (!infinity.threadTerminated) {
+while (!infinity.terminated && !infinity.threadTerminated) {
   // Do work
   infinity.sleep(100);
 }
@@ -481,7 +548,10 @@ infinity.memory.clear('cache'); // Clear namespace
 
 ### Locks (Read/Write)
 ```typescript
-// Read lock (multiple readers allowed)
+// infinity.lock is always available (no loadModule needed)
+// Locks block until they are acquired (no timeout) - don't nest locks with the same name
+
+// Read lock (multiple readers allowed under Windows, exclusive under Linux)
 infinity.lock.beginRead('resource');
 try {
   let value = infinity.memory.getNumber('data', 'value');
@@ -503,11 +573,11 @@ if (infinity.lock.beginWrite('resource')) {
 
 ### Events
 ```typescript
-infinity.loadModule('infinity.event');
+// infinity.event is always available (no loadModule needed)
 
-// Register event handler
-infinity.event.register('dataUpdated', function(params) {
-  console.log('Data updated:', params);
+// Register event handler (one handler per event name and script)
+infinity.event.register('dataUpdated', function(params: any): void {
+  console.log('Data updated: ' + JSON.stringify(params));
 });
 
 // Send event
@@ -527,32 +597,35 @@ infinity.event.unregister('dataUpdated');
 ### Sessions
 ```typescript
 infinity.loadModule('infinity.session');
+infinity.loadModule('infinity.crypto');  // for infinity.random
 
 // Configure
 infinity.session.secret = 'your-secret-key';
 infinity.session.expires = 3600; // 1 hour in seconds
 
-// Create session
+// Create session (in a request script) - the data object needs a non-empty "id" string
 let sessionData = {
+  id: infinity.random.characters(32),
   userId: 1,
   username: 'john',
   role: 'admin'
 };
-let sessionId = infinity.session.start(sessionData,
-  infinity.session.algorithm.hs256);
+let token = infinity.session.start(sessionData,
+  infinity.session.algorithm.hs256);  // returns a JWT
+// Without algorithm: start(sessionData) sets the session cookie and returns the session id
 
 // Get session (from cookie/token)
-let session = infinity.session.get(infinity.session.algorithm.hs256);
+let session: any = infinity.session.get(infinity.session.algorithm.hs256);
 if (session) {
-  console.log('User:', session.username);
+  console.log('User: ' + session.username);
+
+  // Update session
+  session.lastActivity = Date.now();
+  infinity.session.put(session);
 }
 
-// Update session
-session.lastActivity = Date.now();
-infinity.session.put(session);
-
 // Remove session
-infinity.session.remove(sessionId);
+infinity.session.remove(sessionData.id);
 ```
 
 ---
@@ -577,7 +650,8 @@ let mail = new infinity.mail();
 mail.from = 'sender@example.com';
 mail.recipients = ['recipient@example.com'];
 mail.subject = 'Test Email';
-mail.contentText = 'Hello World!';
+mail.contents = [{contentType: 'text/plain', contentTransferEncoding: infinity.mail.transferEncoding.quotedPrintable,
+  charset: 'utf-8', text: 'Hello World!', items: []}];
 
 smtp.connect();
 smtp.sendMail(mail);
@@ -615,14 +689,14 @@ let xml = infinity.xml.stringify({root: {item: 'value'}});
 ```typescript
 infinity.loadModule('infinity.regEx');
 
-// Match
-let matches = infinity.regEx.match('\\d+', 'test 123',
+// Test for a match (returns boolean)
+let found = infinity.regEx.match('\\d+', 'test 123',
   [infinity.regEx.option.caseLess]);
 
 // Replace
 let result = infinity.regEx.replace('\\d+', 'test 123', 'XXX');
 
-// Extract matches
+// List all matches with groups
 let matches = infinity.regEx.matchList('(\\w+)@(\\w+\\.\\w+)',
   'user@example.com');
 ```
@@ -631,14 +705,16 @@ let matches = infinity.regEx.matchList('(\\w+)@(\\w+\\.\\w+)',
 ```typescript
 infinity.loadModule('infinity.template');
 
-let tmpl = new infinity.template('../templates/');
-tmpl.vars = {
-  title: 'My Page',
-  users: [{name: 'John'}, {name: 'Jane'}]
-};
+let tmpl = new infinity.template(infinity.current.root + '../templates/');
+try {
+  tmpl.loadFromFile('page.html');
+  tmpl.vars['title'] = 'My Page';
+  tmpl.vars['users'] = [{name: 'John'}, {name: 'Jane'}];
 
-let html = tmpl.render();
-tmpl.free();
+  let html = tmpl.render();
+} finally {
+  tmpl.free();
+}
 ```
 
 ---
@@ -659,8 +735,9 @@ let formatted = infinity.date.formatLocal('dd.mm.yyyy hh:nn:ss', now);
 let zones = infinity.date.listTimeZones();
 
 // Convert between zones
-let local = infinity.date.toLocalTime('America/New_York', utcTimestamp);
-let utc = infinity.date.toUniversalTime('America/New_York', localTimestamp);
+let utcNow = Date.now();
+let local = infinity.date.toLocalTime('America/New_York', utcNow);
+let utc = infinity.date.toUniversalTime('America/New_York', local);
 ```
 
 ### Compression
@@ -675,6 +752,7 @@ zip.close();
 zip.free();
 
 // ZLIB
+infinity.loadModule('infinity.zlib');
 let compressed = infinity.zlib.compress('data');
 let extracted = infinity.zlib.extract(compressed);
 ```
@@ -706,7 +784,7 @@ infinity.loadModule('infinity.pdf');
 let pdf = new infinity.pdf();
 pdf.loadFromFile('document.pdf');
 
-console.log('Pages:', pdf.pageCount);
+console.log('Pages: ' + pdf.pageCount);
 
 // Extract text
 let text = pdf.text;
@@ -730,10 +808,10 @@ let result = infinity.process.start(
 );
 
 if (result.success) {
-  console.log('Output:', result.output);
-  console.log('Exit code:', result.exitCode);
+  console.log('Output: ' + result.output);
+  console.log('Exit code: ' + result.exitCode);
 } else {
-  console.error('Error:', result.error);
+  console.error('Error: ' + result.error);
 }
 ```
 
@@ -812,33 +890,36 @@ try {
 
 ### Error Handling
 ```typescript
+let database = new infinity.database();
 try {
   // Operations that might fail
-  database.connect(...);
-  database.execute(...);
+  database.specificOptions['Direct'] = true;
+  database.connect(infinity.database.provider.sqlite, '', 0, infinity.current.root + '../database.db');
+  database.execute('DELETE FROM sessions');
+  database.disconnect();
 } catch (error) {
-  console.error('Database error:', error);
+  console.error('Database error: ' + error);
   // Handle error appropriately
 } finally {
   // Cleanup
-  if (database) {
-    database.disconnect();
-    database.free();
-  }
+  database.free();
 }
 ```
 
 ### Graceful Termination
 ```typescript
-// Main loop pattern
-while (!infinity.terminated) {
-  // Check termination frequently
-  infinity.sleep(250);  // Short sleep intervals
-}
+server.start();
 
-// Cleanup on exit
-server.stop();
-database.disconnect();
+try {
+  // Main loop pattern
+  while (!infinity.terminated) {
+    infinity.event.processQueue();
+    infinity.sleep(25);  // Short sleep intervals
+  }
+} finally {
+  // Cleanup on exit
+  server.stop();
+}
 ```
 
 ---
@@ -859,12 +940,14 @@ server.registerService('users', 'users', 'services/users.js', [
 
 server.start();
 
-while (!infinity.terminated) {
-  infinity.event.processQueue();
-  infinity.sleep(25);
+try {
+  while (!infinity.terminated) {
+    infinity.event.processQueue();
+    infinity.sleep(25);
+  }
+} finally {
+  server.stop();
 }
-
-server.stop();
 ```
 
 ### Scheduled Tasks
@@ -873,9 +956,10 @@ infinity.loadModule('infinity.scheduler');
 
 let scheduler = new infinity.scheduler();
 
-// Run every 10 seconds: */10 * * * * * *
-// Cron format: second minute hour day month weekday year
-scheduler.add('backup', '0 0 * * * * *', 'tasks/backup.js',
+// Plan format: minute hour day month weekday year seconds limit
+// '0 3'             -> every day at 3:00
+// '* * * * * * */10' -> every 10 seconds
+scheduler.add('backup', '0 3', 'tasks/backup.js',
   infinity.scheduler.priority.normal);
 
 while (!infinity.terminated) {
@@ -894,16 +978,18 @@ infinity.loadModule('infinity.fts');
 infinity.fts.open('documents');
 
 // Add documents
-infinity.fts.add('documents', 1, 0, {
+infinity.fts.add('documents', 1, {
   title: 'Document Title',
   content: 'Document content text...'
 });
 
-// Search
-let results = infinity.fts.find('documents', 'search terms', 0, 10);
-for (let result of results) {
-  console.log('ID:', result.id, 'Relevance:', result.relevance);
+// Search (max. 10 results)
+let results = infinity.fts.find('documents', 'search terms', 10);
+for (let i = 0; i < results.length; i++) {
+  console.log('ID: ' + results[i].id + ', relevance: ' + results[i].relevance);
 }
+
+infinity.fts.close('documents');
 ```
 
 ### Vector Search (AI/ML)
@@ -924,10 +1010,10 @@ infinity.vectordb.open(
   5              // IVF probe
 );
 
-// Add vector
-infinity.vectordb.add('embeddings', 1, [0.1, 0.5, 0.3, ...]); // 384 dims
+// Add vector (an array with 384 numbers, e.g. from an embedding model)
+infinity.vectordb.add('embeddings', 1, embedding);
 
-// Search similar
+// Search similar (minimum similarity 0.7, max. 10 results)
 let results = infinity.vectordb.search('embeddings', queryVector, 0.7, 10);
 ```
 
@@ -939,8 +1025,9 @@ let results = infinity.vectordb.search('embeddings', queryVector, 0.7, 10);
 - **Getting Started Guide**: [getting-started/index.md](getting-started/index.md)
 - **Server Example Tutorial**: [example/index.md](example/index.md)
 - **Concepts**: [concepts/index.md](concepts/index.md)
-- **Type Definitions**: `dist/bin/resources/infinity.d.ts`
-- **Examples**: `dist/bin/examples/`
+- **Type Definitions**: `bin/resources/infinity.d.ts` in the release archive
+- **Examples**: `bin/examples/` in the release archive
+- **Downloads**: [GitHub releases](https://github.com/Hervar77/infinity-js/releases)
 
 ---
 

@@ -75,31 +75,25 @@ Add a "tsconfig.json" file to your project folder: `example-1/tsconfig.json`
 Just copy the following code into it:
 ```json
 {
-    "compilerOptions": {
-        "target": "es5",
-        "lib": [
-            "es5"
-        ],
-        "module": "none",
-        "types": [],
-        "removeComments": true,
-        "outDir": "js/",
-        "emitBOM": true,
-        "noFallthroughCasesInSwitch": true,
-        "noUnusedLocals": true,
-        "strict": false,
-        "strictPropertyInitialization": false,
-        "esModuleInterop": true,
-        "sourceMap": true
-    },
-    "include": [
-        "../resources/infinity.d.ts",
-        "**/*"
-    ]
+  "compilerOptions": {
+    "target": "es5",
+    "lib": ["es5"],
+    "module": "none",
+    "types": [],
+    "outDir": "js/",
+    "emitBOM": true,
+    "sourceMap": true
+  },
+  "include": [
+    "../resources/infinity.d.ts",
+    "ts/**/*"
+  ]
 }
 ```
 
-This will tell the typescript compiler to compile all `.ts` files within your project (the `**/*` in the `include` setting) and put the resulting `.js` files into the `js` folder of your project (the `js/` in the `outDir` setting). The typescript compiler will create ECMAScript 5 compatible javascript code (because of the `es5` in the `target` setting). The `"sourceMap": true` line will tell the compiler to create `.js.map` files alongside the compiled `.js` files. These map files contain line number mappings between the typescript source files and the compiled javascript files so that the debugger will know which line numbers from the INFINITY.JS runtime will correspond to which lines in your source files. You don't have to take care of that, you will just need the `sourceMap` line in your `tsconfig.json` if you are going to use the debugger.
+This will tell the typescript compiler to compile all `.ts` files within the `ts` folder of your project (the `ts/**/*` in the `include` setting) and put the resulting `.js` files into the `js` folder of your project (the `js/` in the `outDir` setting). The typescript compiler will create ECMAScript 5 compatible javascript code (because of the `es5` in the `target` setting) - the INFINITY.JS runtime executes ECMAScript 5. `"module": "none"` is required because INFINITY.JS doesn't support ES modules (use `infinity.include()` instead) and `"types": []` keeps type definitions of other environments (e.g. Node.js) out of your project.
+
+> Note: The path to `infinity.d.ts` depends on the location of your project. For a project in `bin/example-1` it is `../resources/infinity.d.ts`, for the examples in `bin/examples/<name>` it is `../../resources/infinity.d.ts`. The `"sourceMap": true` line will tell the compiler to create `.js.map` files alongside the compiled `.js` files. These map files contain line number mappings between the typescript source files and the compiled javascript files so that the debugger will know which line numbers from the INFINITY.JS runtime will correspond to which lines in your source files. You don't have to take care of that, you will just need the `sourceMap` line in your `tsconfig.json` if you are going to use the debugger.
 
 In addition to that, the `../resources/infinity.d.ts` value in the `include` setting will let the compiler know of all the namespaces, classes and functions from INFINITY.JS's runtime library. Otherwise it would complain about the `console` namespace and the `log` and `warn` functions in your `main.ts` file. Visual Studio Code will also take the declarations from the `infinity.d.ts` file and warn you about syntax errors and offer code completion inside the IDE editors.
 
@@ -116,7 +110,7 @@ So, the typescript compiler will know how to compile our source files. But how d
 
 Visual Studio Code will detect the `tsconfig.json` file in your project workspace and automatically offer tasks for compiling and watching your source code ("watch" means that the IDE will monitor changes to `.ts` files and run the compiler automatically when they are modified). Tasks can be run in Visual Studio Code by either choosing `Terminal > Run Build Task...` from the menu, or by using the `ctrl+shift+b` keyboard shortcut ("b" for "build"). At the top of the Visual Studio Code window, a small menu will pop up, letting you choose between the tasks.
 
-There should be two default tasks for your typescript project, which Visual Studio Code offers because it detects the `tsconfig.json` file in your project folder. These tasks are called "tsc: build" and "tsc: watch". If you run the "tsc: compile" task, then Visual Studio Code will run the typescript compiler to compile your `.ts` files into `.js` files, according to the settings of the `tsconfig.json` file. The "tsc: watch" task will do the same, but it will then continue to monitor your `.ts` files for changes, compiling them automatically when you change and save your source code from within the IDE. So, just run the "tsc: watch" task once after opening your project in Visual Studio Code and you should be fine.
+There should be two default tasks for your typescript project, which Visual Studio Code offers because it detects the `tsconfig.json` file in your project folder. These tasks are called "tsc: build" and "tsc: watch". If you run the "tsc: build" task, then Visual Studio Code will run the typescript compiler to compile your `.ts` files into `.js` files, according to the settings of the `tsconfig.json` file. The "tsc: watch" task will do the same, but it will then continue to monitor your `.ts` files for changes, compiling them automatically when you change and save your source code from within the IDE. So, just run the "tsc: watch" task once after opening your project in Visual Studio Code and you should be fine.
 
 > Note: These default tasks should usually be all you need for your project if you also installed the INFINITY.JS extension in Visual Studio Code. This will add debugging support and allow you to run your project from within the IDE. So you can just skip the following section and head straight to the [Debugging](debugging.md) section. If you don't want to use the debugger, or if the two default tasks for compiling your project are somehow not available, then you can continue with the following section to find out how to define your own tasks in Visual Studio Code.
 
@@ -172,6 +166,8 @@ This will add three tasks to Visual Studio Code for your project:
 - Compile project: This will compile the typescript files of the project into javascript files.
 - Auto-compile project: This will switch on auto-compilation ("watch" mode), which means that Visual Studio Code will watch your typescript files and compile files automatically when you edit them.
 - Run project in INFINITY.JS: This will start the infinity runtime and run your project. The output will be shown within Visual Studio Code (in the "terminal" section, usually on the bottom right of the IDE).
+
+> Note: The "Run project" task above starts the Windows runtime. On Linux, use `"command": "../linux-x64/infinity"` instead. A relative script path would be resolved against the folder of the executable, so the task passes the absolute path `${workspaceFolder}/js/main.js`.
 
 You will notice the name of your project behind the tasks to indicate that they are not default tasks, but have been added by a tasks file inside the project.
 

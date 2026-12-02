@@ -1,6 +1,6 @@
 # Includes
 
-You can split your source code into multiple files and use the `infinitiy.include()` function to include code from other files. Keep in mind that INFINITY.JS is a javascript runtime, not a typescript runtime, so you need to include the compiled javascript files and not your typescript source files. Since they will be compiled into a matching folder structure, you'll just need to use the `.js` extension instead of `.ts`:
+You can split your source code into multiple files and use the `infinity.include()` function to include code from other files. Keep in mind that INFINITY.JS is a javascript runtime, not a typescript runtime, so you need to include the compiled javascript files and not your typescript source files. Since they will be compiled into a matching folder structure, you'll just need to use the `.js` extension instead of `.ts`:
 
 ```typescript
 infinity.include( 'core/service.js' );
@@ -33,5 +33,7 @@ infinity.include( 'utils/dateUtils.js' );
 Note that the path is relative to the main program file and not to the `core/service.ts` file, where you are using the include function. Also note that the compiled `dateUtils.js` file is included and not the `dateUtils.ts` source file. So keep in mind that you need to refer to include files from the main program folder and that you need to include `.js` files.
 
 > Note: if you include the same file multiple times, then it will only be executed on the first include. All subsequent `infinity.include()` calls with the same file path will be ignored. This means that you can put typescript class definitions or utility functions into include files and include them in every source file where you need them, without having to worry about them being read or executed multiple times.
+>
+> Each thread (and each request script of a server) runs in its own runtime environment, so it has to include the files it needs itself. Thread scripts, scheduler tasks and service scripts registered with a server use paths relative to the main program folder as well.
 
 Now that you can structure your code into multiple source files and include them as needed, let us show you how to load modules of the INFINITY.JS runtime library so that you can make full use of all of the engine's functions: [Modules](modules.md)

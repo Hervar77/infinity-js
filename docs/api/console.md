@@ -4,6 +4,8 @@ Provides basic console output, unit testing and time measuring functionality.
 
 Module: none (built-in)
 
+All output functions write to the log file of the INFINITY.JS instance (and to the console, if one is attached). Which messages are written depends on the `MinLogLevel` setting in the `[LogFile]` section of the `.ini` configuration file: `0` writes everything, `1` suppresses `console.log()`, `2` additionally suppresses `info()`, `debug()`, `table()`, `count()`, `time*()` output, and `3` only writes `error()` messages.
+
 <div class="doc-toc" markdown="1">
 
 <div class="doc-toc-heading">Functions:</div>
@@ -19,6 +21,7 @@ Module: none (built-in)
 - [table](#console.table_function)
 - [time](#console.time_function)
 - [timeEnd](#console.timeEnd_function)
+- [timeSince](#console.timeSince_function)
 - [warn](#console.warn_function)
 - [write](#console.write_function)
 - [writeLn](#console.writeLn_function)
@@ -34,7 +37,7 @@ Module: none (built-in)
 
 ## assert() {: #console.assert_function .doc-function}
 
-Lets the execution continue if the condition results in boolean `true`. Stops execution and throws a runtime error if the condition results in boolean `false`.
+Lets the execution continue if the condition results in boolean `true`. Stops execution and throws a runtime error if the condition results in boolean `false`. Throws a `TypeError` if the passed value is not a boolean.
 
 Signature:
 ```
@@ -128,7 +131,7 @@ console.count();
 
 ## debug() {: #console.debug_function .doc-function}
 
-Prints out a message to the console if MinLogLevel &leq;1 is set in infinity.ini
+Prints out a message (log level 1, "important") if MinLogLevel &leq;1 is set in the `[LogFile]` section of the `.ini` file. Non-string values are converted to JSON. Same level as `info()`.
 
 Signature:
 ```
@@ -151,7 +154,7 @@ console.debug("Process finished");
 
 ## error() {: #console.error_function .doc-function}
 
-Prints out a message to the console if MinLogLevel &leq;3 is set in infinity.ini
+Prints out an error message (log level 3). Error messages are written with every MinLogLevel setting (&leq;3). Non-string values are converted to JSON.
 
 Signature:
 ```
@@ -174,7 +177,7 @@ console.error("Process failed");
 
 ## info() {: #console.info_function .doc-function}
 
-Prints out a message to the console if MinLogLevel &leq;1 is set in infinity.ini.
+Prints out a message (log level 1, "important") if MinLogLevel &leq;1 is set in the `[LogFile]` section of the `.ini` file. Non-string values are converted to JSON.
 
 Signature:
 ```
@@ -197,7 +200,7 @@ console.info("Process running");
 
 ## log() {: #console.log_function .doc-function}
 
-Prints out a message to the console if MinLogLevel 0 is set in infinity.ini
+Prints out a message (log level 0, "message") if MinLogLevel 0 is set in the `[LogFile]` section of the `.ini` file. Non-string values are converted to JSON.
 
 Signature:
 ```
@@ -221,7 +224,7 @@ console.log("Process started");
 
 ## readLn() {: #console.readLn_function .doc-function}
 
-Halts the script execution and awaits user input. Returns the user input after the `enter` button is pressed.
+Halts the script execution and awaits user input. Returns the user input after the `enter` button is pressed. If INFINITY.JS is not running as a console application, an empty string is returned immediately.
 
 Signature:
 ```
@@ -249,7 +252,7 @@ table( data: Array<any> ): void
 Parameters:
 
 - data: `Array<any>`
-  >Data to format. Every 1st-level array value adds a line. Values in multidimensional arrays add corresponding columns.
+  >Data to format. Every 1st-level array value adds a line. Values in multidimensional arrays add corresponding columns; for objects, the property names are used as column names. If `data` is not an array or is empty, nothing is printed.
 
 
 
@@ -269,7 +272,7 @@ console.table(["Data1", ["Data2", "Data3"], "Data4"]);
 
 ## time() {: #console.time_function .doc-function}
 
-Starts a timer, measuring execution time since the function call. Timers can be named through the `name` function parameter. See [`timeEnd()`](#console.timeEnd_function) for further information.
+Starts a timer, measuring execution time since the function call. Timers can be named through the `name` function parameter (default: `'default'`). Calling `time()` again with the same name restarts the timer. See [`timeEnd()`](#console.timeEnd_function) for further information.
 
 Signature:
 ```
@@ -294,7 +297,7 @@ console.timeEnd();
 
 ## timeSince() {: #console.timeSince_function .doc-function}
 
-Returns the measured time in nanoseconds since the call of [`time()`](#console.time_function). `timeSince()` also prints the timer name and the measured time to the console, unless `disableOutput` is set to `true`.
+Returns the measured time in seconds (with fractions) since the call of [`time()`](#console.time_function) without stopping the timer. The timer must have been started with `time()` before. `timeSince()` also prints the timer name and the measured time to the console, unless `disableOutput` is set to `true`.
 
 Signature:
 ```
@@ -324,7 +327,7 @@ console.timeSince();
 
 ## timeEnd() {: #console.timeEnd_function .doc-function}
 
-Terminates the time measuring for the corresponding timer and returns the measured time in nanoseconds since the call of [`time()`](#console.time_function). `timeEnd()` also prints the timer name and the measured time to the console, unless `disableOutput` is set to `true`.
+Terminates the time measuring for the corresponding timer and returns the measured time in seconds (with fractions) since the call of [`time()`](#console.time_function). The timer must have been started with `time()` before. `timeEnd()` also prints the timer name and the measured time to the console, unless `disableOutput` is set to `true`.
 
 Signature:
 ```
@@ -354,7 +357,7 @@ console.timeEnd();
 
 ## warn() {: #console.warn_function .doc-function}
 
-Prints out a message to the console if MinLogLevel &leq;2 is set in infinity.ini
+Prints out a warning (log level 2) if MinLogLevel &leq;2 is set in the `[LogFile]` section of the `.ini` file. Non-string values are converted to JSON.
 
 Signature:
 ```
@@ -378,7 +381,7 @@ console.warn("Process ending");
 
 ## write() {: #console.write_function .doc-function}
 
-Writes the given string to the console.
+Writes the given string directly to the console (standard output), without log prefix and independent of `MinLogLevel`. Has no effect if INFINITY.JS is not running as a console application. Throws a `TypeError` if `output` is not a string.
 
 Signature:
 ```
@@ -402,7 +405,7 @@ console.write('Test');
 
 ## writeLn() {: #console.writeLn_function .doc-function}
 
-Writes the given string to the console and starts a new line.
+Writes the given string directly to the console (standard output) and starts a new line, without log prefix and independent of `MinLogLevel`. Has no effect if INFINITY.JS is not running as a console application. Throws a `TypeError` if `output` is not a string.
 
 Signature:
 ```

@@ -2,6 +2,10 @@
 
 Provides AES-256 encryption and decryption functionality for strings, files and streams.
 
+All functions use AES-256 in CBC mode with PKCS#7 padding. For every encryption, a random 8-byte salt is generated; key and IV are derived from the password (encoded as UTF-8) and the salt with PBKDF2-HMAC-SHA512 (10,000 iterations). The encrypted data starts with the 8 ASCII characters `SALTED__`, followed by the salt and the ciphertext. Encrypting the same data twice therefore gives different results.
+
+The ciphertext is not authenticated (no MAC). A wrong password usually causes an error during decryption, but this is not guaranteed; tampered data is not detected reliably.
+
 Module: `infinity.crypto`
 
 <div class="doc-toc" markdown="1">
@@ -22,9 +26,9 @@ Example:
 ```typescript
 infinity.loadModule('infinity.crypto');
 
-let encryptedData = infinity.aes256.encrypt("dataToEncrypt", 'secretPW123');
+let encryptedData = infinity.aes256.encrypt('dataToEncrypt', 'secretPW123');
 console.debug(encryptedData);
-//KIePX+E74PscojA/8rkxBDD3Yzgk
+//Base64 string starting with "U0FMVEVEX1" (differs on every call)
 
 let decryptedData = infinity.aes256.decrypt(encryptedData, 'secretPW123');
 console.debug(decryptedData);
@@ -39,7 +43,7 @@ console.debug(decryptedData);
 
 ## decrypt() {: #infinity.aes256.decrypt_function .doc-function}
 
-Attempts to decrypt the given string with AES-256 and returns the results.
+Decrypts the given Base64 string (as returned by [encrypt()](#infinity.aes256.encrypt_function)) with AES-256 and returns the decrypted data, decoded as UTF-8. Returns an empty string if `value` or `password` is empty. Throws an exception if the data has an invalid format or cannot be decrypted (e.g. because of a wrong password).
 
 Signature:
 ```
@@ -49,7 +53,7 @@ decrypt( value: string, password: string ): string
 Parameters:
 
 - value: `string`
-  >The string to decrypt.
+  >The Base64-encoded encrypted data.
 
 - password: `string`
   >The password used previously during encryption.
@@ -68,7 +72,7 @@ let decryptedData = infinity.aes256.decrypt(encryptedData, 'secretPW123');
 
 ## decryptFile() {: #infinity.aes256.decryptFile_function .doc-function}
 
-Reads out the contents of the given file, attempts to decrypt them with AES-256 and writes the results to a file at the specified location.
+Reads out the contents of the given file (created by [encryptFile()](#infinity.aes256.encryptFile_function) or [encryptStream()](#infinity.aes256.encryptStream_function)), decrypts them with AES-256 and writes the results to a file at the specified location. The output file is created or overwritten. Nothing is written if the input file is empty or `password` is empty. Throws an exception if the data has an invalid format or cannot be decrypted.
 
 Signature:
 ```
@@ -98,7 +102,7 @@ infinity.aes256.decryptFile('encryptedData.txt', 'decryptedData.txt', 'secretPW1
 
 ## decryptStream() {: #infinity.aes256.decryptStream_function .doc-function}
 
-Reads the contents of the given stream, attempts to decrypt them with AES-256 and writes the results to another given stream.
+Reads the contents of the given stream from its current position to the end, decrypts them with AES-256 and writes the results to another given stream at its current position. The positions are not reset before or after the operation. Nothing is written if there is no data to read or `password` is empty. Throws an exception if the data has an invalid format or cannot be decrypted.
 
 Signature:
 ```
@@ -128,7 +132,7 @@ infinity.aes256.decryptStream(inStream, outStream, 'secretPW123');
 
 ## encrypt() {: #infinity.aes256.encrypt_function .doc-function}
 
-Encrypts the given string with AES-256 and returns the results.
+Encrypts the given string (encoded as UTF-8) with AES-256 and returns the encrypted data as a Base64 string (no line breaks). Returns an empty string if `value` or `password` is empty.
 
 Signature:
 ```
@@ -157,7 +161,7 @@ let encryptedData = infinity.aes256.encrypt(dataToEncrypt, 'secretPW123');
 
 ## encryptFile() {: #infinity.aes256.encryptFile_function .doc-function}
 
-Reads out the contents of the given file, encrypts them with AES-256 and writes the results to a file at the specified location.
+Reads out the contents of the given file, encrypts them with AES-256 and writes the results (binary, not Base64) to a file at the specified location. The output file is created or overwritten. Nothing is written if the input file is empty or `password` is empty.
 
 Signature:
 ```
@@ -187,7 +191,7 @@ infinity.aes256.encryptFile('dataToEncrypt.txt', 'encryptedData.txt', 'secretPW1
 
 ## encryptStream() {: #infinity.aes256.encryptStream_function .doc-function}
 
-Reads the contents of the given stream, encrypts them with AES-256 and writes the results to another given stream.
+Reads the contents of the given stream from its current position to the end, encrypts them with AES-256 and writes the results (binary, not Base64) to another given stream at its current position. The positions are not reset before or after the operation. Nothing is written if there is no data to read or `password` is empty.
 
 Signature:
 ```

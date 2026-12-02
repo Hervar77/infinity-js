@@ -1,6 +1,9 @@
 # Extensions
 
-INFINITY.JS supports native extensions written in C/C++ or Delphi/Pascal that can extend the runtime with custom functionality. Extensions are dynamically loaded libraries (DLL on Windows, SO on Linux, DYLIB on macOS) that expose functions to the JavaScript runtime through a standardized interface.
+INFINITY.JS supports native extensions written in C/C++ or Delphi/Pascal that can extend the runtime with custom functionality. Extensions are dynamically loaded libraries (`.dll` on Windows, `.so` on Linux) that expose functions to the JavaScript runtime through a standardized interface.
+
+!!! note
+    No extensions ship with INFINITY.JS. The release archive contains templates for your own extensions in C and Delphi (folder `extensions`, including the `libmujs` headers).
 
 ## Overview
 
@@ -11,7 +14,7 @@ Native extensions allow you to:
 - **Optimize performance-critical code** by implementing it in native code
 - **Extend the runtime** with custom namespaces, classes, and functions
 
-Extensions are loaded into the INFINITY.JS runtime and can be accessed just like built-in modules through the `infinity` namespace.
+Extensions are loaded into the INFINITY.JS runtime at startup and registered as modules. Like built-in modules, they are loaded into a script with `infinity.loadModule()` and accessed through the `infinity` namespace.
 
 ## Extension Architecture
 
@@ -20,10 +23,12 @@ Each extension must implement five required exported functions:
 | Function | Purpose |
 |----------|---------|
 | `IFVersion()` | Returns the extension version string |
-| `IFNamespace()` | Returns the JavaScript namespace for the extension |
+| `IFNamespace()` | Returns the module name of the extension (used with `infinity.loadModule()`) |
 | `IFLoadExtension()` | Called once when the extension is loaded |
 | `IFUnloadExtension()` | Called once when the extension is unloaded |
-| `IFInitRuntime()` | Called for each JavaScript runtime to register functions and properties |
+| `IFInitRuntime()` | Called when a script loads the module with `infinity.loadModule()`, to register functions and properties. The `infinity` object is on top of the stack. |
+
+If one of these exports is missing, the extension is not loaded and an error is written to the log file.
 
 ## Creating Extensions
 
@@ -109,27 +114,27 @@ DLLEXPORT void IFInitRuntime(js_State *J) {
     js_newcfunction(J, IFEchoJs, "echo", 1);
     js_defproperty(J, -2, "echo", JS_READONLY | JS_DONTCONF);
 
-    // Register the namespace
+    // Register the namespace as property "example" of the infinity object
     js_defproperty(J, -2, "example", JS_READONLY | JS_DONTCONF);
-    js_freestate(J);
 }
 ```
 
+!!! warning
+    Never call `js_freestate()` in an extension. The `js_State` belongs to the INFINITY.JS runtime and is still used after `IFInitRuntime()` returns.
+
 #### Compiling C Extensions
 
-**Windows (x64):**
+The template in the release archive contains build scripts for both platforms:
+
+**Windows (x64, Visual C++ command prompt):**
 ```batch
-gcc -shared -o example.dll example.c -I. -O2
+CL /O2 /arch:SSE2 /MT /LD example.c
 ```
 
-**Linux:**
+**Linux (x64):**
 ```bash
-gcc -shared -fPIC -o example.so example.c -I. -O2
-```
-
-**macOS:**
-```bash
-gcc -shared -fPIC -o example.dylib example.c -I. -O2
+gcc -O3 -fpic -c example.c -o example.o
+gcc -shared -o example.so example.o
 ```
 
 ### Delphi/Pascal Extensions
@@ -256,25 +261,30 @@ js_typeerror(J, "Type error message");
 
 ## Installing Extensions
 
-Extensions must be placed in the `extensions` directory of your INFINITY.JS installation:
+Extensions must be placed in the `extensions` folder next to the INFINITY.JS executable of the platform:
 
 ```
 infinity/
   bin/
-    infinity.exe (or infinity)
-    extensions/
-      example.dll (or .so or .dylib)
-      myextension.dll
+    win-x64/
+      infinity.exe
+      extensions/
+        example.dll
+    linux-x64/
+      infinity
+      extensions/
+        example.so
 ```
 
 ## Loading Extensions
 
-**Note:** Extensions are typically loaded automatically by the INFINITY.JS runtime at startup if they are present in the `extensions` directory. The specific method for loading extensions may vary depending on your INFINITY.JS version and configuration. Consult your INFINITY.JS runtime documentation for the exact loading mechanism.
+On startup, the runtime loads all `*.dll` files (Windows) or `*.so` files (Linux) from the `extensions` folder and registers each extension as a module under the name returned by `IFNamespace()`. The log file shows whether an extension was loaded successfully ("Script extension ... successfully loaded and registered") or why it failed. `infinity -listModules` lists the loaded extensions together with the built-in modules.
 
-Once loaded, extensions can be accessed through their namespace:
+A script uses the extension like a built-in module:
 
 ```typescript
-// Use the extension (assuming it's been loaded)
+infinity.loadModule('infinity.example');
+
 console.log(infinity.example.stringProp);  // "Some property value"
 let result = infinity.example.echo('Hello from extension!');
 console.log(result);  // "Hello from extension!"
@@ -282,15 +292,14 @@ console.log(result);  // "Hello from extension!"
 
 ## Extension Namespaces
 
-The namespace returned by `IFNamespace()` determines where your extension appears in the JavaScript runtime:
+The name returned by `IFNamespace()` is the module name for `infinity.loadModule()`. Where the functions appear in JavaScript is decided by `IFInitRuntime()`: it defines a property on the `infinity` object, which is on top of the stack when the function is called. Use the same name for both, so that the module name matches the access pattern:
 
-| Namespace | Access Pattern |
-|-----------|---------------|
-| `infinity.example` | `infinity.example.functionName()` |
-| `infinity.mylib` | `infinity.mylib.functionName()` |
-| `infinity.ocr` | `infinity.ocr.recognize()` |
+| `IFNamespace()` | Property defined in `IFInitRuntime()` | Access Pattern |
+|-----------------|---------------------------------------|---------------|
+| `infinity.example` | `example` | `infinity.example.functionName()` |
+| `infinity.mylib` | `mylib` | `infinity.mylib.functionName()` |
 
-**Note:** All extension namespaces must start with `infinity.` to maintain consistency with the runtime API.
+**Note:** Choose a name that doesn't conflict with a built-in module, and start it with `infinity.` to maintain consistency with the runtime API.
 
 ## Advanced Topics
 
@@ -356,29 +365,29 @@ void SafeFunction(js_State *J) {
 ### Memory Management
 
 ```c
-void IFInitRuntime(js_State *J) {
+void MyFunction(js_State *J) {
     // Allocate resources
     char *buffer = malloc(1024);
 
     // Use resources
     // ...
 
-    // Important: Free resources before returning
+    // Important: Free your own resources before returning
+    // (the js_State belongs to the runtime - never free it)
     free(buffer);
 
-    // Don't forget to free the state
-    js_freestate(J);
+    js_pushundefined(J);
 }
 ```
 
-## Real-World Examples
+Keep in mind that `js_error()` and the other error functions don't return (they jump back into the runtime), so free your own resources before raising an error.
 
-INFINITY.JS includes several native extensions in the `src` directory:
+## Templates
 
-- **OCR Extension** - Optical Character Recognition using Tesseract
-- **PDF Extension** - PDF manipulation and text extraction
+The release archive contains two templates in the `extensions` folder, which you can use as a starting point for your own extensions:
 
-These extensions demonstrate advanced integration patterns and can serve as templates for your own extensions.
+- `example c` - C extension with header file, `libmujs.h` and build scripts
+- `example delphi` - Delphi library project with `libmujs.pas`
 
 ## Best Practices
 
@@ -424,13 +433,7 @@ These extensions demonstrate advanced integration patterns and can serve as temp
 
 - Use `.so` extension
 - Compile with `-fPIC` flag
-- Test on multiple distributions
-
-### macOS
-
-- Use `.dylib` extension
-- Compile with `-fPIC` flag
-- Code sign for distribution
+- Build for x64 and glibc based distributions (like the runtime)
 
 ## Debugging Extensions
 
@@ -440,12 +443,14 @@ Use INFINITY.JS's console output from extensions:
 
 ```c
 void MyFunction(js_State *J) {
-    // Log to console
+    // Log to console: console.log("...")
     js_getglobal(J, "console");
-    js_getproperty(J, -1, "log");
+    js_getproperty(J, -1, "log");   // function
+    js_copy(J, -2);                 // this = console
     js_pushstring(J, "Debug message from extension");
-    js_call(J, 0);
-    js_pop(J, 2);
+    js_call(J, 1);                  // one argument
+    js_pop(J, 2);                   // result and console
+    js_pushundefined(J);
 }
 ```
 
@@ -454,13 +459,17 @@ void MyFunction(js_State *J) {
 Create test scripts to verify extension functionality:
 
 ```typescript
-// Test basic functionality (assuming extension is loaded)
+infinity.loadModule('infinity.example');
+
 try {
     let result = infinity.example.echo('test');
-    console.assert(result === 'test', 'Echo test failed');
-    console.log('✓ Echo test passed');
+
+    if (result === 'test')
+        console.info('Echo test passed');
+    else
+        console.error('Echo test failed: ' + result);
 } catch (e) {
-    console.error('✗ Echo test failed:', e);
+    console.error('Echo test failed: ' + e);
 }
 ```
 
@@ -468,10 +477,11 @@ try {
 
 ### Extension Not Loading
 
-- Verify the file is in the `extensions` directory
-- Check file permissions (must be executable)
-- Ensure all required functions are exported
-- Verify compatibility with INFINITY.JS version
+- Verify the file is in the `extensions` folder next to the INFINITY.JS executable (`win-x64/extensions` or `linux-x64/extensions`)
+- Check the log file for the error message of the extension loader
+- Ensure all five required functions are exported (with C linkage, without name decoration)
+- Make sure the extension is built for x64 and all libraries it depends on can be found
+- Run `infinity -listModules` to check whether the extension is registered
 
 ### Crashes
 
@@ -489,6 +499,5 @@ try {
 
 ## Resources
 
-- Example extensions: `dist/extensions/example c` and `dist/extensions/example delphi`
+- Extension templates: folders `extensions/example c` and `extensions/example delphi` of the release archive
 - MuJS documentation: [https://mujs.com/](https://mujs.com/)
-- INFINITY.JS source code: Native extensions in `src` directory

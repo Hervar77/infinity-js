@@ -5,7 +5,7 @@ In this section, we'll show you how to write your own server application using t
 To follow along, you should have set up your development environment with a fresh project as described in the [Getting Started](../getting-started/index.md) guide.
 
 The complete source code of the finished server example can be downloaded [here](assets/server-example.zip).
-We've also prepared some example requests for the HTTP/API tools [Insomnia](https://insomnia.rest/){:target="_blank"} and [Postman](https://www.postman.com/){:target="_blank"} that you can download here: <a href="assets/server-example-insomnia.json" download>for Insomnia</a> and <a href="assets/server-example.postman_collection.json" download>for Postman</a>.
+We've also prepared some example requests for the HTTP/API tools [Insomnia](https://insomnia.rest/){:target="_blank"} and [Postman](https://www.postman.com/){:target="_blank"} that you can download here: <a href="assets/server-example-Insomnia.json" download>for Insomnia</a> and <a href="assets/server-example.postman_collection.json" download>for Postman</a>.
 
 
 
@@ -20,8 +20,9 @@ Your server application will consist of a main program, which will basically jus
 // Load the infinity.http runtime library module:
 infinity.loadModule( 'infinity.http' );
 
-// Create an HTTP server listening for HTTPS requests on port 443:
-let server = new infinity.http.server( true, false, true, true, 443 );
+// Create an HTTP server listening for HTTPS requests on port 443
+// (ssl, verifyCertificate, allowCrossOrigin, compress, accessLog, port):
+let server = new infinity.http.server( true, false, true, true, true, 443 );
 // Register a request handler that delivers static files:
 server.registerHandler( infinity.http.server.handler.staticFile, '/', '../public/' );
 
@@ -36,7 +37,8 @@ console.info( 'Server started (terminate with CTRL+C).' );
 // The main program doesn't have to do anything.
 // The server object will handle all incoming requests.
 while ( !infinity.terminated ) {
-    // The main program can just sleep. Wake up every quarter of a second to check for termination:
+    // Process queued events and sleep. Wake up every quarter of a second to check for termination:
+    infinity.event.processQueue();
     infinity.sleep( 250 );
 }
 
@@ -50,9 +52,9 @@ server.stop();
 console.info( 'Done.' );
 ```
 
-This creates an HTTP server object that listens on port 443 using SSL for secure connections. The first argument to the `infinity.http.server()` constructor activates SSL, the second disables certificate verification (since we're using a self-signed certificate). The third argument activates cross-origin requests (using CORS) and the fourth is the port to listen on. We're using the default HTTPS port 443 in this example, but feel free to use a different port, e.g. 8443.
+This creates an HTTP server object that listens on port 443 using SSL for secure connections. The first argument to the `infinity.http.server()` constructor activates SSL, the second disables the verification of client certificates (we don't require our clients to authenticate with certificates). The third argument activates cross-origin requests (using CORS), the fourth activates the compression of responses, the fifth activates the access log and the sixth is the port to listen on. We're using the default HTTPS port 443 in this example, but feel free to use a different port, e.g. 8443 (on Linux, ports below 1024 require root privileges). Further optional arguments (maximum number of connections, thread pool size, maximum content length, ...) are described in the [API reference](../api/infinity.http.md#infinity.http.server.constructor_function).
 
-To exchange the SSL certificate, check out the `infinity/bin/resources` folder - you will find the `.crt` and `.key` files there. You can exchange them with your own certificate, of course.
+By default, the server uses the self-signed test certificate `infinity.crt` with the key `infinity.key` from the `infinity/bin/resources` folder, so your browser will show a certificate warning. Use your own certificate with the server's [`setCertificate()`](../api/infinity.http.md#infinity.http.server.setCertificate_function) method.
 
 After creating an HTTP server instance, we're registering a handler with the `registerHandler()` method. The first argument is the type of request handler. In this case, we're using a static file handler, which will simply deliver files from a specified folder. The second parameter is the URL path that this handler should react on. We're using `/` so that this handler will answer to all requests that our server receives. The third parameter is the folder from which the handler should deliver files. We're using `../public/`, so the handler will look for files in a folder called `public` next to the `js` folder that contains our compiled main program.
 
@@ -85,7 +87,7 @@ Let's add a service to our server, along with a simple REST API. INFINITY.JS's H
 ```typescript
 // [...]
 
-let server = new infinity.http.server( true, false, true, true, 443 );
+let server = new infinity.http.server( true, false, true, true, true, 443 );
 server.registerHandler( infinity.http.server.handler.staticFile, '/', '../public/' );
 
 // Register a REST API handler:
@@ -141,7 +143,7 @@ We define a namespace called `system`, since that is the namespace we've used in
 
 You can call the API from your web browser by opening the URL `https://localhost/api/v1/rest/system/shutdown`. You should then see your server terminating in the console output.
 
-You can also use tools like [Insomnia](https://insomnia.rest/){:target="_blank"} or [Postman](https://www.postman.com/){:target="_blank"} to send HTTP requests, of course - especially for `POST`, `DELETE` requests, etc. You can download a set of requests for the Insomnia tool <a href="assets/server-example-insomnia.json" download>here</a> and for Postman <a href="assets/server-example.postman_collection.json" download>here</a>. You can import these into the tools and just run the `system.shutdown` request to test your server and service. These packages also contain some additional requests for the code we're going to add in the following sections.
+You can also use tools like [Insomnia](https://insomnia.rest/){:target="_blank"} or [Postman](https://www.postman.com/){:target="_blank"} to send HTTP requests, of course - especially for `POST`, `DELETE` requests, etc. You can download a set of requests for the Insomnia tool <a href="assets/server-example-Insomnia.json" download>here</a> and for Postman <a href="assets/server-example.postman_collection.json" download>here</a>. You can import these into the tools and just run the `system.shutdown` request to test your server and service. These packages also contain some additional requests for the code we're going to add in the following sections.
 
 So to recap: you can register a REST API handler to your HTTP server and then register services and the INFINITY.JS engine will take care of mapping the HTTP requests to your typescript/javascript scripts and functions.
 
@@ -231,7 +233,7 @@ try {
 }
 
 // Create an HTTP server listening for HTTPS requests on port 443:
-let server = new infinity.http.server( true, false, true, true, 443 );
+let server = new infinity.http.server( true, false, true, true, true, 443 );
 server.registerHandler( infinity.http.server.handler.staticFile, '/', '../public/' );
 server.registerHandler( infinity.http.server.handler.rest, '/api/v1/rest' );
 server.registerHandler( infinity.http.server.handler.jsonRpc, '/api/v1/json' );
@@ -251,6 +253,7 @@ console.info( 'Server started (terminate with CTRL+C).' );
 
 // Run until terminated, check for termination four times a second:
 while ( !infinity.terminated ) {
+    infinity.event.processQueue();
     infinity.sleep( 250 );
 }
 
@@ -262,7 +265,7 @@ server.stop();
 console.info( 'Done.' );
 ```
 
-We're loading three more runtime library modules: `infinity.crypto` for the bcrypt hash function that we're going to use as a password hash, `infinity.database` for the database functions and `infinity.fileSytem` for a file path utility function we're going to use.
+We're loading three more runtime library modules: `infinity.crypto` for the bcrypt hash function that we're going to use as a password hash, `infinity.database` for the database functions and `infinity.fileSystem` for a file path utility function we're going to use.
 
 Before starting our HTTP server, we will now create a new database object and set some specific options that will vary between database types. For our SQLite database, we set `Direct`, `UseUnicode` and `ForceCreateDatabase` to `true`, meaning that a direct connection to the database file will be used (and not through an additional library), the database will use unicode encoding and the database file will automatically be created if it doesn't exist yet (instead of throwing an error).
 
@@ -275,7 +278,7 @@ When inserting the default admin user, we're writing a password hash (using the 
 
 Afterwards, we disconnect from the database and free the database connection resource handle and then start up our HTTP server and services like before. We're using a `try`-`finally` block to make sure that the database resource always gets released after we create it. This is not strictly necessary, but since our main program will run until terminated, any memory allocated in the same scope of the script will not be released by the garbage collector until our script terminates. Again: this is optional - it's just a measure to optimize the memory footprint of our server.
 
-When you run the project, you will notice that the `database.db` file is being created in your project folder. If you examine the file with some database browser tool (e.g. [HeidiSQL](https://www.heidisql.com/){:target="_blank"}), then you will notice that it contains a table called `users` with a single entry (id 0, username "admin" and a password hash).
+When you run the project, you will notice that the `database.db` file is being created in your project folder. If you examine the file with some database browser tool (e.g. [HeidiSQL](https://www.heidisql.com/){:target="_blank"}), then you will notice that it contains a table called `users` with a single entry (id 1, username "admin" and a password hash).
 
 
 ## Session and Authorization
@@ -323,12 +326,12 @@ namespace user {
             throw 'Invalid username or password';
         }
 
-        // If there already is a session, clear it:
+        // If there already is a session, remove it:
         let session: any = infinity.session.get();
         
         if ( session ) {
             console.info( 'Logging out user "' + session.username + '"' );
-            infinity.session.clear();
+            infinity.session.remove();
         }
 
         // Look for username in database and verify the password:
@@ -361,7 +364,7 @@ namespace user {
             if ( userId && passwordHash && infinity.bcrypt.verify( password, passwordHash ) ) {
                 // The username and password are correct, create a new session:
                 let sessionData = {
-                    id: infinity.md5.generateUniqueId(),
+                    id: infinity.random.characters( 32 ),
                     userId: userId,
                     username: username
                 };
@@ -393,7 +396,7 @@ We're implementing the `login` function within the `user` namespace. As specifie
 
 Note that we're creating the database query a little different than before. We're not passing the SQL query string to the `execute()` method - instead we're setting up the SQL query string in the `sql` property of the database object.Also, we're not just adding the username to the database SQL query string. Instead we're using a placeholder `:username` and then use the `setParamValue()` method of the database object to set that placeholder to contain the `username` parameter of our `login` function. The reason for this is security. If we would just add the `username` parameter directly to the SQL query string, then someone could call our API function with malicious code in the `username` param (called "SQL injection"). The `setParamValue()` method will escape any special characters in the value to render them harmless. It's generally a good idea to use methods like these to prevent database code injection, but when using data that has been passed from outside (e.g. through an API call) then you really *must* make sure that no malicious code can be injected into your database queries. So always use the `setParamValue()` method (or the [`escape()`](../api/infinity.database.md#infinity.database.escape_function) method) to prevent SQL injection.
 
-To validate the credentials, it would be enough to just read the password hash from the database, but in our case, we're fetching the user ID, username and password hash. We're using the password hash to check whether the given password is correct (by using the `infinity.bcrypt.verify()` function). Then we're creating a session data object. This session data object *must* have an `id` property that contains the session ID. We can use an arbitrary value here, it just can't be empty. We're using the `infinity.md5.generateUniqueId()` method to generate a random MD5 hash as a session ID. Note: this is just used as a session ID, so the hash itself doesn't have to be particularly secure. We could as well generate a random string by other means.
+To validate the credentials, it would be enough to just read the password hash from the database, but in our case, we're fetching the user ID, username and password hash. We're using the password hash to check whether the given password is correct (by using the `infinity.bcrypt.verify()` function). Then we're creating a session data object. This session data object *must* have an `id` property that contains the session ID as a string. We can use an arbitrary value here, it just can't be empty - but since the session ID authenticates the user in all following requests, it must not be guessable. We're using the `infinity.random.characters()` function from the `infinity.crypto` module to generate a random string of 32 hexadecimal characters (from a cryptographic random generator) as a session ID.
 
 We're also storing the user's ID and the username from the database inside the session object. We could use the username parameter directly, but in our case, we're using the value from the database because it might be different in upper-/lower-case.
 
@@ -432,7 +435,7 @@ So, we've now extended our server example to include a database-based user login
 
 ## Sharing Data Between Threads
 
-As you've probably noticed, our server example involves multiple threads running in parallel at the same time. There's our `main.ts` script that starts up the HTTP server and then waits until terminated. Whenever an HTTP request is received, INFINITY.JS will automatically start a new thread and run the script you've specified in the `registerService()` method that matches the service and method of the request. This thread will run in parallel to your main script and if several requests arrive at the same time, then each of them will be run in parallel in separate threads.
+As you've probably noticed, our server example involves multiple threads running in parallel at the same time. There's our `main.ts` script that starts up the HTTP server and then waits until terminated. Whenever an HTTP request is received, INFINITY.JS will run the script you've specified in the `registerService()` method that matches the service and method of the request in one of the worker threads of the server's thread pool. These threads run in parallel to your main script and if several requests arrive at the same time, then each of them will be run in parallel in separate threads.
 
 Most of the time, you'll be writing services with functions that access some shared data storage - usually the database. The `user.login` function is an example for this: each login request will run in a separate thread, accessing the database to read the user data and then verify the password.
 
@@ -533,7 +536,7 @@ If we find a username by that key, we just log a comment to the console (so we c
 
 If you run your server and send a `user.login` request followed by multiple `user.getUsername` requests with a parameter of `1`, then you'll notice that the first one will read the result from the database, while the others will read the username from the memory cache.
 
-Keep in mind that each request starts up a new script in a new thread, so each of them is a separate javascript running in it's own runtime environment. Nevertheless, you can access values stored by another thread.
+Keep in mind that each request runs the service script in its own runtime environment, separate from the other requests and from the main program. Nevertheless, you can access values stored by another thread.
 
 This is not limited to string values, of course. You can even put objects into the memory cache, using the `infinity.memory.put()` method, and then fetch the object using `infinity.memory.get()` (objects won't store funtions, though, since the INFINITY.JS engine will internally store them as JSON data).
 
@@ -558,7 +561,7 @@ infinity.loadModule('infinity.fileSystem');
 // ... database setup code ...
 
 // Create HTTP server
-let server = new infinity.http.server(true, false, true, true, 443);
+let server = new infinity.http.server(true, false, true, true, true, 443);
 
 // Register custom types for validation
 server.registerTypes([
@@ -616,12 +619,9 @@ Now when clients call `user.register`, the engine will automatically validate th
 - `role` (if provided) is either 'user' or 'admin'
 - All required properties are present
 
-If validation fails, the client receives a descriptive error message:
-```json
-{
-    "error": "Property 'username' must be at least 3 characters"
-}
-```
+If validation fails, the service function is not called and the client receives an error response describing the invalid parameter.
+
+> Note: The `register` function is only used to demonstrate the type definitions - you need to add an exported `register( user: any ): number` function to the `user` namespace in `services/user.ts` that inserts the user into the database.
 
 This eliminates the need for manual validation code in your service methods, making your code cleaner and more secure. The type definitions also serve as self-documenting API specifications.
 
@@ -633,4 +633,4 @@ The server example should show you how to build your own server and services usi
 
 You can download the complete server example source code [here](assets/server-example.zip). Feel free to use it as a basis or inspiration for your own projects.
 
-For a complete example with custom type definitions and CRUD operations, see the `/dist/bin/examples/http3` example in your INFINITY.JS installation.
+For a complete example with custom type definitions and CRUD operations, see the `bin/examples/http3` example in the INFINITY.JS release archive.

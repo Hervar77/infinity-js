@@ -1,60 +1,86 @@
 # infinity.vectordb
 
-Provides high-performance vector database functionality for semantic search, similarity matching, and AI/ML applications. The vector database uses Hierarchical Navigable Small World (HNSW) graphs for fast approximate nearest neighbor search with optional IVF (Inverted File Index) clustering for large-scale datasets.
+Provides a persistent vector database for semantic search and similarity matching (e.g. with embeddings of AI models), shared by all threads of one infinity instance.
+
+A search compares the query vector with all stored vectors (using SIMD instructions and optionally several threads). If IVF (inverted file index) is enabled, the vectors are grouped into clusters as soon as a namespace contains at least 1000 vectors, and a search only compares the vectors of the clusters nearest to the query vector (approximate search). The similarity is the dot product of the vectors; with `normalize` enabled, this is the cosine similarity.
+
+Each namespace is stored in the folder `vectordb/<namespace>/` next to the folder containing the INFINITY.JS executable (e.g. `dist/bin/vectordb/documents/` for `dist/bin/win-x64/infinity.exe`). Vectors are stored as 32-bit floating point numbers and written to the data file immediately, the index files are written by [flush()](#infinity.vectordb.flush_function) and [close()](#infinity.vectordb.close_function). If a namespace was not closed properly, its index is rebuilt from the data file on the next [open()](#infinity.vectordb.open_function).
 
 Module: `infinity.vectordb`
 
-!!! tip "Performance"
-    For optimal vector search performance:
-
-    - **Start with M=16, efConstruction=200** (balanced accuracy/speed)
-    - **Batch vector additions** in groups of 1000-10000
-    - **Monitor memory usage** (~4.5 KB per vector at 384 dims, M=16)
-    - **Consider dimension reduction** for 2× speedup with minimal accuracy loss
-
-    See [Vector Database Benchmarks](../performance/benchmarks.md#vector-database-benchmarks) for detailed performance metrics and [Performance Best Practices](../performance/index.md#vector-database) for optimization guidelines.
-
 <div class="doc-toc" markdown="1">
 
-<div class="doc-toc-heading">Enumerations:</div>
+<div class="doc-toc-heading">Enums:</div>
 
 - [deleteStrategy](#infinity.vectordb.deleteStrategy_enum)
 
 <div class="doc-toc-heading">Interfaces:</div>
 
-- [vectorArray](#infinity.vectordb.vectorArray_interface)
 - [resultArray](#infinity.vectordb.resultArray_interface)
+- [stringArray](#infinity.vectordb.stringArray_interface)
+- [vectorArray](#infinity.vectordb.vectorArray_interface)
 
 <div class="doc-toc-heading">Functions:</div>
 
-- [open](#infinity.vectordb.open_function)
-- [close](#infinity.vectordb.close_function)
-- [purge](#infinity.vectordb.purge_function)
-- [flush](#infinity.vectordb.flush_function)
-- [clear](#infinity.vectordb.clear_function)
 - [add](#infinity.vectordb.add_function)
+- [clear](#infinity.vectordb.clear_function)
+- [close](#infinity.vectordb.close_function)
+- [count](#infinity.vectordb.count_function)
+- [flush](#infinity.vectordb.flush_function)
+- [open](#infinity.vectordb.open_function)
+- [purge](#infinity.vectordb.purge_function)
 - [remove](#infinity.vectordb.remove_function)
 - [search](#infinity.vectordb.search_function)
+- [splitText](#infinity.vectordb.splitText_function)
 
 </div>
 
+Example:
+
+```typescript
+infinity.loadModule('infinity.vectordb');
+
+infinity.vectordb.open('documents', 4, 10000, 2, 0.2, true, infinity.vectordb.deleteStrategy.firstId, false, 0, 1);
+
+infinity.vectordb.add('documents', 1, [0.1, 0.5, 0.3, 0.8]);
+infinity.vectordb.add('documents', 2, [0.9, 0.1, 0.0, 0.2]);
+infinity.vectordb.add('documents', 3, [0.2, 0.4, 0.3, 0.9]);
+
+console.debug(infinity.vectordb.count('documents'));
+//3
+
+let results = infinity.vectordb.search('documents', [0.1, 0.5, 0.3, 0.7], 0.8, 10);
+
+for (let i = 0; i < results.length; i++) {
+  console.debug('ID: ' + results[i].id + ', similarity: ' + results[i].similarity);
+}
+
+infinity.vectordb.close('documents');
+```
+
 ---
 
-<div class="doc-heading">Enumerations</div>
+<div class="doc-heading">Enums</div>
 
 ---
 
 ## deleteStrategy {: #infinity.vectordb.deleteStrategy_enum .doc-enum}
 
-Specifies the strategy to use when the maximum number of items is reached and a new item needs to be added.
+Specifies which vector is removed when the maximum number of items is reached and a new vector is added.
 
 Values:
 
-- **firstId**: `0`
-  Delete the item with the lowest ID (FIFO - First In, First Out)
+- firstId: `0`
+  >Removes the vector with the lowest ID.
 
-- **randomId**: `1`
-  Delete a random item from the database
+- randomId: `1`
+  >Removes a random vector.
+
+Example:
+
+```typescript
+infinity.vectordb.open('documents', 384, 10000, 2, 0.2, true, infinity.vectordb.deleteStrategy.randomId, false, 0, 1);
+```
 
 ---
 
@@ -62,40 +88,27 @@ Values:
 
 ---
 
-## vectorArray {: #infinity.vectordb.vectorArray_interface .doc-interface}
-
-Extends: `Array<number>`
-
-An array of numbers representing a vector. The length must match the dimensions specified when opening the database.
-
-Example:
-```typescript
-let embedding: infinity.vectordb.vectorArray = [0.1, 0.5, 0.3, 0.8];
-```
-
----
-
 ## resultArray {: #infinity.vectordb.resultArray_interface .doc-interface}
 
 Extends: `Array<{id: number, similarity: number}>`
 
-An array of search results, where each result contains an ID and a similarity score (0.0 to 1.0).
+An array of search results of [search()](#infinity.vectordb.search_function), sorted by similarity (highest first). `id` is the ID of the matched vector, `similarity` the dot product of the query vector and the matched vector (with `normalize` enabled the cosine similarity: `1` = identical direction, `0` = unrelated, `-1` = opposite).
 
-Properties of each result object:
+---
 
-- **id**: `number`
-  The ID of the matched vector
+## stringArray {: #infinity.vectordb.stringArray_interface .doc-interface}
 
-- **similarity**: `number`
-  The cosine similarity score (0.0 = completely different, 1.0 = identical)
+Extends: `Array<string>`
 
-Example:
-```typescript
-let results: infinity.vectordb.resultArray = [
-    { id: 42, similarity: 0.95 },
-    { id: 128, similarity: 0.87 }
-];
-```
+An array of strings.
+
+---
+
+## vectorArray {: #infinity.vectordb.vectorArray_interface .doc-interface}
+
+Extends: `Array<number>`
+
+An array of numbers representing a vector. The length must match the dimensions specified when opening the namespace.
 
 ---
 
@@ -103,373 +116,352 @@ let results: infinity.vectordb.resultArray = [
 
 ---
 
-## open() {: #infinity.vectordb.open_function .doc-function}
+## add() {: #infinity.vectordb.add_function .doc-function}
 
-Opens or creates a vector database with the specified configuration. The database persists on disk and can be reopened later.
+Adds or updates a vector in the specified namespace. If a vector with the same ID already exists, it is replaced. If the namespace already contains `maxItems` vectors, vectors are removed according to the `deleteStrategy` given in [open()](#infinity.vectordb.open_function). The namespace must be open; IDs less than `1` are ignored.
 
 Signature:
 ```
-open(namespace: string, dimensions: number, maxItems: number,
-     parallelSearchThreads: number, compactThreshold: number,
-     normalize: boolean, deleteStrategy: infinity.vectordb.deleteStrategy,
-     ivfEnabled: boolean, ivfNumClusters: number, ivfNProbe: number): void
+add( namespace: string, id: number, vector: infinity.vectordb.vectorArray ): void
 ```
 
 Parameters:
 
-- **namespace**: `string`
-  The unique identifier for this vector database. Data is persisted in a file based on this namespace.
+- namespace: `string`
+  >The namespace of the vector database.
 
-- **dimensions**: `number`
-  The dimensionality of vectors (e.g., 384 for many embedding models, 1536 for OpenAI's ada-002). All vectors must have exactly this many elements.
+- id: `number`
+  >A unique, positive integer identifier for this vector (e.g. a document ID).
 
-- **maxItems**: `number`
-  Maximum number of vectors to store. When this limit is reached, the `deleteStrategy` determines which item to remove.
+- vector: [`infinity.vectordb.vectorArray`](#infinity.vectordb.vectorArray_interface)
+  >The vector to add. Must have exactly the number of dimensions specified when opening the namespace, otherwise an error is thrown.
 
-- **parallelSearchThreads**: `number`
-  Number of threads to use for parallel search operations (typically 1-4). More threads = faster searches but higher CPU usage.
-
-- **compactThreshold**: `number`
-  Threshold for automatic database compaction (0.0-1.0). When the ratio of deleted items reaches this value, the database is automatically compacted. Use 0.0 to disable auto-compaction.
-
-- **normalize**: `boolean`
-  If `true`, all vectors are normalized to unit length. This is required for cosine similarity and is recommended for most applications.
-
-- **deleteStrategy**: `infinity.vectordb.deleteStrategy`
-  Strategy to use when maximum capacity is reached: `firstId` (FIFO) or `randomId`.
-
-- **ivfEnabled**: `boolean`
-  Enable Inverted File Index (IVF) for faster searches on large datasets. Recommended for databases with more than 10,000 vectors.
-
-- **ivfNumClusters**: `number`
-  Number of clusters for IVF indexing. Typically sqrt(maxItems). Only used when `ivfEnabled` is `true`.
-
-- **ivfNProbe**: `number`
-  Number of clusters to search during query. Higher values = more accurate but slower. Typically 1-10% of `ivfNumClusters`. Only used when `ivfEnabled` is `true`.
 
 Example:
 
 ```typescript
-infinity.loadModule('infinity.vectordb');
-
-// Open a vector database for 384-dimensional embeddings (e.g., all-MiniLM-L6-v2)
-infinity.vectordb.open(
-    'product_embeddings',    // namespace
-    384,                      // dimensions
-    100000,                   // max items
-    2,                        // parallel search threads
-    0.3,                      // compact when 30% deleted
-    true,                     // normalize vectors
-    infinity.vectordb.deleteStrategy.firstId,  // FIFO deletion
-    true,                     // enable IVF
-    100,                      // 100 clusters
-    5                         // search 5 clusters
-);
-```
-
----
-
-## close() {: #infinity.vectordb.close_function .doc-function}
-
-Closes a vector database and flushes all pending changes to disk.
-
-Signature:
-```
-close(namespace: string): void
-```
-
-Parameters:
-
-- **namespace**: `string`
-  The namespace of the database to close.
-
-Example:
-
-```typescript
-infinity.vectordb.close('product_embeddings');
-```
-
----
-
-## purge() {: #infinity.vectordb.purge_function .doc-function}
-
-Permanently deletes all data for the specified namespace, including the database file on disk.
-
-Signature:
-```
-purge(namespace: string): void
-```
-
-Parameters:
-
-- **namespace**: `string`
-  The namespace of the database to purge.
-
-Example:
-
-```typescript
-infinity.vectordb.purge('product_embeddings');
-```
-
----
-
-## flush() {: #infinity.vectordb.flush_function .doc-function}
-
-Writes all pending changes to disk without closing the database.
-
-Signature:
-```
-flush(namespace: string): void
-```
-
-Parameters:
-
-- **namespace**: `string`
-  The namespace of the database to flush.
-
-Example:
-
-```typescript
-infinity.vectordb.flush('product_embeddings');
+infinity.vectordb.add('documents', 1001, embedding);
 ```
 
 ---
 
 ## clear() {: #infinity.vectordb.clear_function .doc-function}
 
-Removes all vectors from the database but keeps the database open and configured.
+Removes all vectors from the specified namespace. The namespace stays open.
 
 Signature:
 ```
-clear(namespace: string): void
+clear( namespace: string ): void
 ```
 
 Parameters:
 
-- **namespace**: `string`
-  The namespace of the database to clear.
+- namespace: `string`
+  >The namespace of the vector database to clear.
+
 
 Example:
 
 ```typescript
-infinity.vectordb.clear('product_embeddings');
+infinity.vectordb.clear('documents');
 ```
 
 ---
 
-## add() {: #infinity.vectordb.add_function .doc-function}
+## close() {: #infinity.vectordb.close_function .doc-function}
 
-Adds or updates a vector in the database. If a vector with the same ID already exists, it will be replaced.
+Closes the specified namespace and writes the index files. Should be called before the program ends.
 
 Signature:
 ```
-add(namespace: string, id: number, vector: vectorArray): void
+close( namespace: string ): void
 ```
 
 Parameters:
 
-- **namespace**: `string`
-  The namespace of the database.
+- namespace: `string`
+  >The namespace of the vector database to close.
 
-- **id**: `number`
-  A unique identifier for this vector. Use your own ID system (e.g., product ID, document ID).
-
-- **vector**: `vectorArray`
-  The vector to add. Must have exactly the number of dimensions specified when opening the database.
 
 Example:
 
 ```typescript
-// Add a product embedding
-let productId = 1001;
-let embedding = [0.12, 0.45, 0.78, ...]; // 384 dimensions
+infinity.vectordb.close('documents');
+```
 
-infinity.vectordb.add('product_embeddings', productId, embedding);
+---
+
+## count() {: #infinity.vectordb.count_function .doc-function}
+
+Returns the number of vectors stored in the specified namespace, or `0` if the namespace is not open.
+
+Signature:
+```
+count( namespace: string ): number
+```
+
+Parameters:
+
+- namespace: `string`
+  >The namespace of the vector database.
+
+
+Return type: `number`
+
+Example:
+
+```typescript
+console.debug(infinity.vectordb.count('documents'));
+```
+
+---
+
+## flush() {: #infinity.vectordb.flush_function .doc-function}
+
+Writes the index files of the specified namespace without closing it. If the ratio of removed to stored vectors has reached `compactThreshold` (see [open()](#infinity.vectordb.open_function)), the data file is compacted.
+
+Signature:
+```
+flush( namespace: string ): void
+```
+
+Parameters:
+
+- namespace: `string`
+  >The namespace of the vector database to flush.
+
+
+Example:
+
+```typescript
+infinity.vectordb.flush('documents');
+```
+
+---
+
+## open() {: #infinity.vectordb.open_function .doc-function}
+
+Opens the specified namespace, creating it if it does not exist. If the namespace is already open, the call has no effect (the parameters are not changed).
+
+Signature:
+```
+open( namespace: string, dimensions: number, maxItems: number, parallelSearchThreads: number, compactThreshold: number, normalize: boolean, deleteStrategy: infinity.vectordb.deleteStrategy, ivfEnabled: boolean, ivfNumClusters: number, ivfNProbe: number ): void
+```
+
+Parameters:
+
+- namespace: `string`
+  >The name of the vector database.
+
+- dimensions: `number`
+  >The number of dimensions of the vectors (e.g. 384 or 1024, depending on the embedding model). All vectors must have exactly this many elements. Must not be changed for an existing namespace.
+
+- maxItems: `number`
+  >The maximum number of vectors to store. When this limit is reached, adding a new vector removes an existing one according to `deleteStrategy`. `0` means no limit.
+
+- parallelSearchThreads: `number`
+  >The number of threads used for a search. Values greater than `1` are only used if the namespace contains at least 1024 vectors and no IVF index is used.
+
+- compactThreshold: `number`
+  >The ratio of removed to stored vectors at which [flush()](#infinity.vectordb.flush_function) compacts the data file (e.g. `0.2` for 20 %).
+
+- normalize: `boolean`
+  >If `true`, all vectors (including the query vectors of [search()](#infinity.vectordb.search_function)) are normalized to unit length, so the similarity is the cosine similarity. Must not be changed for an existing namespace.
+
+- deleteStrategy: [`infinity.vectordb.deleteStrategy`](#infinity.vectordb.deleteStrategy_enum)
+  >Specifies which vector is removed when `maxItems` is reached.
+
+- ivfEnabled: `boolean`
+  >Enables the IVF index (clustering) for faster, approximate searches on large datasets. The index is built as soon as the namespace contains at least 1000 vectors; until then all vectors are searched.
+
+- ivfNumClusters: `number`
+  >The number of IVF clusters. `0` computes the number automatically (square root of the number of vectors, between 16 and 256). Only used when `ivfEnabled` is `true`.
+
+- ivfNProbe: `number`
+  >The number of clusters nearest to the query vector that are searched. Higher values are more accurate but slower. Values less than `1` are treated as `1`. Only used when `ivfEnabled` is `true`.
+
+
+Example:
+
+```typescript
+infinity.loadModule('infinity.vectordb');
+
+infinity.vectordb.open(
+  'documents',  // namespace
+  384,          // dimensions
+  100000,       // maximum number of vectors
+  2,            // parallel search threads
+  0.2,          // compact the data file at 20 % removed vectors
+  true,         // normalize vectors (cosine similarity)
+  infinity.vectordb.deleteStrategy.firstId,
+  true,         // enable IVF
+  0,            // number of clusters: automatic
+  5             // search the 5 nearest clusters
+);
+```
+
+---
+
+## purge() {: #infinity.vectordb.purge_function .doc-function}
+
+Deletes all files and the folder of the specified namespace. Only works if the namespace is closed, otherwise the call has no effect.
+
+Signature:
+```
+purge( namespace: string ): void
+```
+
+Parameters:
+
+- namespace: `string`
+  >The namespace of the vector database to delete.
+
+
+Example:
+
+```typescript
+infinity.vectordb.close('documents');
+infinity.vectordb.purge('documents');
 ```
 
 ---
 
 ## remove() {: #infinity.vectordb.remove_function .doc-function}
 
-Removes a vector from the database by its ID.
+Removes a vector from the specified namespace by its ID.
 
 Signature:
 ```
-remove(namespace: string, id: number): void
+remove( namespace: string, id: number ): void
 ```
 
 Parameters:
 
-- **namespace**: `string`
-  The namespace of the database.
+- namespace: `string`
+  >The namespace of the vector database.
 
-- **id**: `number`
-  The ID of the vector to remove.
+- id: `number`
+  >The ID of the vector to remove.
+
 
 Example:
 
 ```typescript
-infinity.vectordb.remove('product_embeddings', 1001);
+infinity.vectordb.remove('documents', 1001);
 ```
 
 ---
 
 ## search() {: #infinity.vectordb.search_function .doc-function}
 
-Searches for vectors similar to the query vector and returns the nearest neighbors.
+Searches for vectors similar to the given query vector and returns their IDs, sorted by similarity (highest first). Returns an empty array if the namespace is not open.
 
 Signature:
 ```
-search(namespace: string, vector: vectorArray, threshold: number,
-       maxResults?: number): infinity.vectordb.resultArray
+search( namespace: string, vector: infinity.vectordb.vectorArray, threshold: number, maxResults?: number ): infinity.vectordb.resultArray
 ```
 
 Parameters:
 
-- **namespace**: `string`
-  The namespace of the database to search.
+- namespace: `string`
+  >The namespace of the vector database to search.
 
-- **vector**: `vectorArray`
-  The query vector to search for. Must have the same number of dimensions as the database.
+- vector: [`infinity.vectordb.vectorArray`](#infinity.vectordb.vectorArray_interface)
+  >The query vector. Must have the same number of dimensions as the namespace, otherwise an error is thrown.
 
-- **threshold**: `number`
-  Minimum similarity score (0.0-1.0). Only results with similarity >= this threshold are returned.
+- threshold: `number`
+  >The minimum similarity. Only vectors with a similarity greater than or equal to this value are returned.
 
-- **maxResults**: `number` (optional)
-  Maximum number of results to return. If not specified, all results above the threshold are returned.
+- maxResults: `number`, optional
+  >The maximum number of results. `0` or omitted returns all vectors above the threshold.
 
-Return type: `resultArray`
 
-Returns an array of matches sorted by similarity (highest first), where each match contains an `id` and a `similarity` score.
+Return type: [`infinity.vectordb.resultArray`](#infinity.vectordb.resultArray_interface)
 
 Example:
 
 ```typescript
-// Search for similar products
-let queryEmbedding = [0.15, 0.43, 0.81, ...]; // 384 dimensions
+let results = infinity.vectordb.search('documents', queryEmbedding, 0.7, 10);
 
-let results = infinity.vectordb.search(
-    'product_embeddings',
-    queryEmbedding,
-    0.7,    // 70% similarity threshold
-    10      // return top 10 matches
-);
-
-// Process results
-for (let match of results) {
-    console.log('Product ID: ' + match.id + ', Similarity: ' + (match.similarity * 100).toFixed(1) + '%');
+for (let i = 0; i < results.length; i++) {
+  console.debug('ID: ' + results[i].id + ', similarity: ' + (results[i].similarity * 100).toFixed(1) + '%');
 }
 ```
 
 ---
 
-## Use Cases
+## splitText() {: #infinity.vectordb.splitText_function .doc-function}
 
-### Semantic Search
+Splits a text into chunks of at most `chunkSize` characters, e.g. to create embeddings for longer documents. The text is split recursively at the first separator that produces small enough parts (by default: blank lines, line breaks, sentence ends, commas, spaces and finally single characters); neighboring chunks overlap by up to `chunkOverlap` characters (if `chunkOverlap` is greater than `0`, at least the last part of the previous chunk, e.g. a sentence, is repeated). The chunks are returned in text order, separators stay at the end of the part before them (except spaces).
 
-```typescript
-infinity.loadModule('infinity.vectordb');
-
-// Open database for document embeddings
-infinity.vectordb.open('documents', 384, 50000, 2, 0.3, true,
-    infinity.vectordb.deleteStrategy.firstId, true, 70, 7);
-
-// Add documents (assuming you have embeddings from a model)
-function addDocument(docId: number, embedding: number[]) {
-    infinity.vectordb.add('documents', docId, embedding);
-}
-
-// Search for similar documents
-function searchDocuments(queryEmbedding: number[], minSimilarity: number) {
-    return infinity.vectordb.search('documents', queryEmbedding, minSimilarity, 20);
-}
+Signature:
+```
+splitText( text: string, chunkSize?: number, chunkOverlap?: number, separators?: infinity.vectordb.stringArray ): infinity.vectordb.stringArray
 ```
 
-### Product Recommendations
+Parameters:
+
+- text: `string`
+  >The text to split.
+
+- chunkSize: `number`, optional
+  >The maximum length of a chunk in characters. Must be greater than `0`. Default is `1000`.
+
+- chunkOverlap: `number`, optional
+  >The number of characters by which neighboring chunks overlap. Must be less than `chunkSize`. Default is `200`.
+
+- separators: [`infinity.vectordb.stringArray`](#infinity.vectordb.stringArray_interface), optional
+  >The separators to split at, in order of priority. Default is `['\r\n\r\n', '\n\n', '\r\n', '\n', '. ', '! ', '? ', '; ', ', ', ' ', '']`.
+
+
+Return type: [`infinity.vectordb.stringArray`](#infinity.vectordb.stringArray_interface)
+
+Example:
 
 ```typescript
-// Add product embeddings based on descriptions, images, or usage patterns
-infinity.vectordb.open('products', 512, 100000, 4, 0.2, true,
-    infinity.vectordb.deleteStrategy.randomId, true, 100, 10);
+let chunks = infinity.vectordb.splitText(text, 500, 100);
 
-// When a user views a product, find similar ones
-function getSimilarProducts(productId: number, productEmbedding: number[]) {
-    let results = infinity.vectordb.search('products', productEmbedding, 0.6, 10);
-
-    // Filter out the current product
-    return results.filter(r => r.id !== productId);
-}
-```
-
-### Face Recognition
-
-```typescript
-// Store face embeddings for recognition
-infinity.vectordb.open('faces', 128, 10000, 2, 0.3, true,
-    infinity.vectordb.deleteStrategy.firstId, false, 0, 0);
-
-function matchFace(faceEmbedding: number[], threshold: number = 0.85) {
-    let matches = infinity.vectordb.search('faces', faceEmbedding, threshold, 1);
-    return matches.length > 0 ? matches[0] : null;
+for (let i = 0; i < chunks.length; i++) {
+  infinity.vectordb.add('documents', docId * 1000 + i, getEmbedding(chunks[i]));
 }
 ```
 
 ---
 
-## Performance Tips
+## Integration with AI Models
 
-1. **Choose appropriate dimensions**: Use pre-trained embedding models (384, 512, 768, 1536 are common).
-
-2. **Enable IVF for large datasets**: For databases with >10,000 vectors, enable IVF indexing to significantly speed up searches.
-
-3. **Tune parallel search threads**: Start with 2-4 threads. More threads help with concurrent searches but increase CPU usage.
-
-4. **Set realistic thresholds**: Similarity thresholds of 0.7-0.85 work well for most semantic search applications.
-
-5. **Normalize vectors**: Enable normalization for cosine similarity, which is the most common similarity metric.
-
-6. **Compact regularly**: Set a compactThreshold (0.2-0.4) to automatically reclaim space from deleted items.
-
-7. **Batch operations**: Add multiple vectors before searching to build the index more efficiently.
-
----
-
-## Integration with AI/ML Models
-
-The vector database works seamlessly with embedding models:
+Example of a semantic search with embeddings from an HTTP API:
 
 ```typescript
 infinity.loadModule('infinity.http');
 infinity.loadModule('infinity.vectordb');
 
-// Setup vector DB
-infinity.vectordb.open('embeddings', 384, 100000, 2, 0.3, true,
-    infinity.vectordb.deleteStrategy.firstId, true, 100, 5);
+infinity.vectordb.open('embeddings', 384, 100000, 2, 0.2, true,
+  infinity.vectordb.deleteStrategy.firstId, true, 0, 5);
 
-// Example: Get embeddings from an API (like OpenAI, Cohere, or local model)
 let client = new infinity.http.client();
 
 function getEmbedding(text: string): number[] {
-    // Call your embedding API
-    client.contentType = 'application/json';
-    let response = client.post('https://api.example.com/embeddings',
-        JSON.stringify({ text: text }));
+  // Call your embedding API
+  client.contentType = 'application/json';
+  let response = client.post('https://api.example.com/embeddings', JSON.stringify({text: text}));
 
-    let data = JSON.parse(response);
-    return data.embedding;
+  return JSON.parse(response).embedding;
 }
 
-// Add documents with embeddings
-function indexDocument(docId: number, text: string) {
-    let embedding = getEmbedding(text);
-    infinity.vectordb.add('embeddings', docId, embedding);
+function indexDocument(docId: number, text: string): void {
+  infinity.vectordb.add('embeddings', docId, getEmbedding(text));
 }
 
-// Semantic search
-function semanticSearch(query: string, limit: number) {
-    let queryEmbedding = getEmbedding(query);
-    return infinity.vectordb.search('embeddings', queryEmbedding, 0.7, limit);
+function semanticSearch(query: string, limit: number): infinity.vectordb.resultArray {
+  return infinity.vectordb.search('embeddings', getEmbedding(query), 0.7, limit);
 }
 
-client.free();
+try {
+  indexDocument(1, 'INFINITY.JS is a persistent JavaScript server runtime.');
+  console.debug(semanticSearch('JavaScript server', 10));
+} finally {
+  client.free();
+  infinity.vectordb.close('embeddings');
+}
 ```

@@ -1,8 +1,10 @@
 ﻿# infinity.event
 
-Provides functionality for communicating between processes by registering event handlers, sending and receiving triggers into a queue and processing it.
+Provides functionality for communicating between the main program, threads and scheduler tasks by registering event handlers, sending events into queues and processing them.
 
 Module: none (built-in)
+
+Every runtime (the main program, every [`infinity.thread`](infinity.thread.md) and every [`infinity.scheduler`](infinity.scheduler.md) task) has its own event queue. [`send()`](#infinity.event.send_function) puts the event into the queue of every one of these runtimes (including the sending one) that has registered a handler for the event name at that moment; runtimes without a handler for that name do not receive the event. The handlers are only called when the receiving runtime calls [`processQueue()`](#infinity.event.processQueue_function). The parameters are passed as a JSON copy, so only JSON-serializable data can be transferred. Short-lived runtimes like HTTP request handlers do not have an event queue: `register()`, `unregister()` and `processQueue()` throw an error there (since 3.11; before, an access violation), `send()` works.
 
 <div class="doc-toc" markdown="1">
 
@@ -30,7 +32,7 @@ infinity.sleep(1000);
 thread.stop();
 ```
 
-thread.js:
+thread.ts:
 ```typescript
 infinity.event.register('message', 
 
@@ -42,10 +44,10 @@ infinity.event.register('message',
 
 console.info( 'thread.js: Started' );
 
-while (!infinity.thread.terminated) {
+while (!infinity.threadTerminated) {
 
   infinity.sleep(100);
-  console.debug('processQueue: '+infinity.event.processQueue());
+  infinity.event.processQueue();
 }
 
 console.info( 'thread.js: Terminated' );
@@ -66,7 +68,7 @@ Console output:
 
 ## processQueue() {: #infinity.event.processQueue_function .doc-function}
 
-Starts the processing of event triggers collected inside the queue. 
+Processes all events collected in the queue of the current runtime: for every queued event, the registered callback is called synchronously with the event's parameters. Returns when the queue is empty.
 
 Signature:
 ```
@@ -83,7 +85,7 @@ infinity.event.processQueue();
 
 ## register() {: #infinity.event.register_function .doc-function}
 
-Registers an event handler under the specified name with the provided callback function. 
+Registers an event handler under the specified name with the provided callback function in the current runtime. Only one handler can be registered per event name and runtime; registering a second handler for the same name throws an error.
 
 Signature:
 ```
@@ -115,7 +117,7 @@ infinity.event.register('message',
 
 ## send() {: #infinity.event.send_function .doc-function}
 
-Sends a message to the queue to trigger the specified event, passing to it the provided function parameters.
+Sends the specified event with the provided parameters to the queues of all runtimes that have registered a handler for it (see above). The callbacks are executed when the receiving runtimes call [`processQueue()`](#infinity.event.processQueue_function).
 
 Signature:
 ```
@@ -128,7 +130,7 @@ Parameters:
   >The event to be triggered.
 
 - params: `any`, optional
-  >The function parameters to be passed to the callback function specified inside the event handler.
+  >The value to be passed to the callback function of the event handler. It is converted to JSON and back, so it must be JSON-serializable. If omitted, the callback is called without argument.
 
 
 Example:
@@ -141,7 +143,7 @@ infinity.event.send('message');
 
 ## unregister() {: #infinity.event.unregister_function .doc-function}
 
-Unregisters the specified event handler.
+Unregisters the specified event handler of the current runtime. Throws an error if no handler is registered for this name.
 
 Signature:
 ```

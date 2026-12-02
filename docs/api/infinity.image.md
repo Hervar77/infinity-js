@@ -20,11 +20,14 @@ Module: `infinity.image`
 - [color](#infinity.image.color_enum)
 - [dither](#infinity.image.dither_enum)
 - [filter](#infinity.image.filter_enum)
+- [flag](#infinity.image.flag_enum)
 - [quantize](#infinity.image.quantize_enum)
 - [tmo](#infinity.image.tmo_enum)
 - [type](#infinity.image.type_enum)
 
 </div>
+
+The image functions are based on the FreeImage library. As in FreeImage, pixel rows are stored bottom-up: the row with the y-coordinate `0` is the bottom row of the image (this applies to [getPixel()](#infinity.image.getPixel_function), [setPixel()](#infinity.image.setPixel_function), [getData()](#infinity.image.getData_function) and [setData()](#infinity.image.setData_function)).
 
 
 Example:
@@ -66,6 +69,9 @@ myImage.pasteSubImage(myImage2, 20, 20);
 myImage.rotateEx(127, 0, -80, 160, 120, true);
 
 myImage.saveToFile('image.bmp');
+
+myImage2.free();
+myImage.free();
 ```
 
 ---
@@ -128,7 +134,7 @@ The class for working with images.
 - [getPixel()](#infinity.image.getPixel_function)
 - [getThumbnail()](#infinity.image.getThumbnail_function)
 - [invert()](#infinity.image.invert_function)
-- [isGrayscale()](#infinity.image.isGrayscale_function)
+- [isGrayScale()](#infinity.image.isGrayScale_function)
 - [isTransparent()](#infinity.image.isTransparent_function)
 - [isValid()](#infinity.image.isValid_function)
 - [loadFromFile()](#infinity.image.loadFromFile_function)
@@ -143,7 +149,6 @@ The class for working with images.
 - [setData()](#infinity.image.setData_function)
 - [setPixel()](#infinity.image.setPixel_function)
 - [setSize()](#infinity.image.setSize_function)
-- [setThumbnail()](#infinity.image.setThumbnail_function)
 - [splitChannels()](#infinity.image.splitChannels_function)
 - [threshold()](#infinity.image.threshold_function)
 - [thumbnail()](#infinity.image.thumbnail_function)
@@ -225,7 +230,7 @@ Gets the width in bytes of each scan line (row) of pixel data.
 
 Type: `number`
 
-Gets the file size in bytes.
+Gets the size of the image data in memory in bytes (not the size of an image file).
 
 ---
 
@@ -251,7 +256,7 @@ Gets the image width in pixels.
 
 ### constructor() {: #infinity.image.constructor_function .doc-function}
 
-Lets you create an INFINITY.JS image file object instance with several parameters.
+Lets you create an INFINITY.JS image file object instance with several parameters. An image is only allocated if `width`, `height` and `bpp` are all greater than `0`; otherwise the instance is empty.
 
 Signature:
 ```typescript
@@ -261,7 +266,7 @@ constructor( type?: infinity.image.type, width?: number, height?: number, bpp?: 
 Parameters:
 
 - type: [`infinity.image.type`](#infinity.image.type_enum), optional
-  >Image type according to [infinity.image.type](#infinity.image.type_enum).
+  >Image type according to [infinity.image.type](#infinity.image.type_enum). Default: `infinity.image.type.bitmap`. Before version 3.11 the type was ignored and a standard bitmap was always created.
 
 - width: `number`, optional
   >Image width in pixels.
@@ -273,12 +278,18 @@ Parameters:
   >Bits per pixel.
 
 
+Example:
+
+```typescript
+infinity.loadModule('infinity.image');
+let myImage = new infinity.image(infinity.image.type.bitmap, 640, 480, 24);
+```
 
 ---
 
 ### constructor() {: #infinity.image.constructor_function .doc-function}
 
-Lets you create an INFINITY.JS image file object instance without parameters.
+Lets you create an empty INFINITY.JS image file object instance without parameters.
 
 Signature:
 ```typescript
@@ -477,7 +488,7 @@ myImage.colorQuantize(infinity.image.quantize.lfpQuant);
 
 ### combineChannels() {: #infinity.image.combineChannels_function .doc-function}
 
-Combines red, green, blue and alpha channels from other picture instances into one image.
+Combines the red, green and blue channels from three 8-bit greyscale images into the current image.
 
 Signature:
 ```typescript
@@ -803,7 +814,7 @@ myImage.dither(infinity.image.dither.fs);
 
 ### fill() {: #infinity.image.fill_function .doc-function}
 
-Fills the area with the specified color.
+Fills the whole image with the specified color. Throws an error if the image has an unsupported bit depth; does nothing if no image is allocated.
 
 Signature:
 ```typescript
@@ -813,7 +824,7 @@ fill( color: number ): void
 Parameters:
 
 - color: `number`
-  >The color to be filled in.
+  >The color to be filled in. The format depends on the bit depth: for up to 8 bits per pixel a byte value (palette index or grey value; for 1 and 4 bits per pixel only the lowest 1 or 4 bits are used), for 16 bits the raw 16-bit value, for 24 bits `0xBBGGRR` (red in the lowest byte), for 32 bits `0xAARRGGBB`, for 48 and 64 bits the raw pixel value.
 
 
 Example:
@@ -864,7 +875,7 @@ myImage.flipVertical();
 
 ### free() {: #infinity.image.free_function .doc-function}
 
-Frees the memory previously occupied by the image object instance.
+Frees the memory previously occupied by the image object instance. The object must not be used afterwards: all other methods and properties then throw an error.
 
 Signature:
 ```typescript
@@ -909,7 +920,7 @@ myImage.getChannel(myImage2, infinity.image.channel.green);
 
 ### getData() {: #infinity.image.getData_function .doc-function}
 
-Returns a pixel array out of the image.
+Returns the pixels of the image as an array of rows (`data[y][x]`, bottom row first). The pixel values have the same format as for [fill()](#infinity.image.fill_function). Returns `undefined` if no image is allocated; throws an error if the image has an unsupported bit depth. Before version 3.11 the red channel of 24- and 48-bit images was missing (blue was returned twice) and images with 1 or 4 bits per pixel were read as one byte per pixel.
 
 Signature:
 ```typescript
@@ -931,7 +942,7 @@ pixelArray.forEach(element =>{
 
 ### getMetaData() {: #infinity.image.getMetaData_function .doc-function}
 
-Returns metadata of the image.
+Returns the metadata of the image as an object with the properties `comments`, `main`, `exif`, `gps`, `makernote`, `interop`, `iptc`, `xmp`, `geotiff`, `animation`, `custom` and `raw`. Each of them is an object that maps the tag names of the respective metadata model to their values as strings.
 
 Signature:
 ```typescript
@@ -944,14 +955,14 @@ Example:
 
 ```typescript
 let metaData = myImage.getMetaData();
-console.debug(metaData);
+console.debug(metaData.exif['DateTimeOriginal']);
 ```
 
 ---
 
 ### getPixel() {: #infinity.image.getPixel_function .doc-function}
 
-Gets the Color of the specified pixel.
+Gets the color of the specified pixel (y-coordinate `0` is the bottom row). For images with up to 8 bits per pixel, the palette index is returned, otherwise the color as `0xAARRGGBB` (alpha is only set for 32-bit images). Returns `undefined` if the pixel cannot be read (e.g. coordinates outside the image).
 
 Signature:
 ```typescript
@@ -979,7 +990,7 @@ let color = myImage.getPixel(160, 120);
 
 ### getThumbnail() {: #infinity.image.getThumbnail_function .doc-function}
 
-Retrieves a copy the thumbnail possibly attached to the image.
+Retrieves the thumbnail possibly attached to the image (e.g. an EXIF thumbnail of a JPEG file). Returns `false` if no image is allocated or the image has no thumbnail.
 
 Signature:
 ```typescript
@@ -1021,13 +1032,13 @@ myImage.invert();
 
 ---
 
-### isGrayscale() {: #infinity.image.isGrayscale_function .doc-function}
+### isGrayScale() {: #infinity.image.isGrayScale_function .doc-function}
 
-Returns TRUE if the image is a 8-bit bitmap with a greyscale palette, FALSE otherwise.
+Returns `true` if the image is a 8-bit bitmap with a greyscale palette, `false` otherwise.
 
 Signature:
 ```typescript
-isGrayscale(): boolean
+isGrayScale(): boolean
 ```
 
 Return type: `boolean`
@@ -1035,7 +1046,7 @@ Return type: `boolean`
 Example:
 
 ```typescript
-if(myImage.isGrayscale()){
+if(myImage.isGrayScale()){
   //...
 }
 ```
@@ -1065,7 +1076,7 @@ if(myImage.isTransparent()){
 
 ### isValid() {: #infinity.image.isValid_function .doc-function}
 
-Returns TRUE if the image is allocated, FALSE otherwise.
+Returns `true` if the image is allocated, `false` otherwise.
 
 Signature:
 ```typescript
@@ -1086,11 +1097,11 @@ if(myImage.isValid()){
 
 ### loadFromFile() {: #infinity.image.loadFromFile_function .doc-function}
 
-Loads the image from the specified file into the object instance.
+Loads the image from the specified file into the object instance. The image format is detected automatically. Returns `false` if the image cannot be loaded.
 
 Signature:
 ```typescript
-loadFromFile( fileName: string, flag?: number ): boolean
+loadFromFile( fileName: string, flag?: infinity.image.flag ): boolean
 ```
 
 Parameters:
@@ -1099,7 +1110,7 @@ Parameters:
   >Filename, relative path (location relative to the folder with the used INFINITY.JS executable file) or absolute path to the file which has to be loaded.
 
 - flag: [`infinity.image.flag`](#infinity.image.flag_enum), optional
-  >One of the [`infinity.image.flag`](#infinity.image.flag_enum) enums.
+  >One or a combination of the [`infinity.image.flag`](#infinity.image.flag_enum) load flags for the respective format. Default: `0`.
 
 
 Return type: `boolean`
@@ -1114,11 +1125,11 @@ myImage.loadFromFile('image.bmp');
 
 ### loadFromStream() {: #infinity.image.loadFromStream_function .doc-function}
 
-Loads the image from the specified stream into the object instance.
+Loads the image from the specified stream into the object instance. The image format is detected automatically. Returns `false` if the image cannot be loaded.
 
 Signature:
 ```typescript
-loadFromStream( stream: infinity.stream, flag?: number ): boolean
+loadFromStream( stream: infinity.stream, flag?: infinity.image.flag ): boolean
 ```
 
 Parameters:
@@ -1127,7 +1138,7 @@ Parameters:
   >Stream object to load from. See [infinity.stream](infinity.stream.md).
 
 - flag: [`infinity.image.flag`](#infinity.image.flag_enum), optional
-  >One of the [`infinity.image.flag`](#infinity.image.flag_enum) enums.
+  >One or a combination of the [`infinity.image.flag`](#infinity.image.flag_enum) load flags for the respective format. Default: `0`.
 
 
 Return type: `boolean`
@@ -1163,7 +1174,7 @@ Parameters:
 
 
 - alpha: `number`, optional
-  >Alpha blend factor. The source and destination images are alpha blended if alpha = 0..255. If alpha > 255, then the source image is combined to the destination image.
+  >Alpha blend factor. The source and destination images are alpha blended if alpha = 0..255. If alpha > 255, then the source image is combined to the destination image. Default: `256`.
 
 
 
@@ -1201,7 +1212,7 @@ Parameters:
 
 
 - dest: `infinity.image`, optional
-  >An `infinity.image` object instance to hold the output.
+  >An `infinity.image` object instance to hold the output. If omitted, the current image is replaced by the rescaled image.
 
 
 Return type: `boolean`
@@ -1282,11 +1293,11 @@ myImage.rotateEx(127, 0, -80, 160, 120, true);
 
 ### saveToFile() {: #infinity.image.saveToFile_function .doc-function}
 
-Saves the image from the object instance to the specified file.
+Saves the image from the object instance to the specified file. The image format is determined by the file extension. Returns `false` if the image cannot be saved (e.g. if the format doesn't support the bit depth of the image).
 
 Signature:
 ```typescript
-saveToFile( fileName: string, flag?: number ): boolean
+saveToFile( fileName: string, flag?: infinity.image.flag ): boolean
 ```
 
 Parameters:
@@ -1295,7 +1306,7 @@ Parameters:
   >Filename, relative path (location relative to the folder with the used INFINITY.JS executable file) or absolute path to the file which should contain the image output.
 
 - flag: [`infinity.image.flag`](#infinity.image.flag_enum), optional
-  >One of the [`infinity.image.flag`](#infinity.image.flag_enum) enums.
+  >One or a combination of the [`infinity.image.flag`](#infinity.image.flag_enum) save flags for the respective format. Default: `0`.
 
 
 Return type: `boolean`
@@ -1310,11 +1321,11 @@ myImage.saveToFile('image.bmp');
 
 ### saveToStream() {: #infinity.image.saveToStream_function .doc-function}
 
-Saves the image from the object instance to the specified stream.
+Saves the image from the object instance to the specified stream. Returns `false` if the format is unknown or the image cannot be saved in this format (e.g. because of its bit depth). Throws an error if `extension` is empty.
 
 Signature:
 ```typescript
-saveToStream( stream: infinity.stream, extension: string, flag?: number ): boolean
+saveToStream( stream: infinity.stream, extension: string, flag?: infinity.image.flag ): boolean
 ```
 
 Parameters:
@@ -1323,10 +1334,10 @@ Parameters:
   >Stream object to save to. See [infinity.stream](infinity.stream.md).
 
 - extension: `string`
-  >The file extension to assign.
+  >A file extension determining the image format, with or without leading dot (e.g. `'png'` or `'.jpg'`).
 
 - flag: [`infinity.image.flag`](#infinity.image.flag_enum), optional
-  >One of the [`infinity.image.flag`](#infinity.image.flag_enum) enums.
+  >One or a combination of the [`infinity.image.flag`](#infinity.image.flag_enum) save flags for the respective format. Default: `0`.
 
 
 Return type: `boolean`
@@ -1334,7 +1345,11 @@ Return type: `boolean`
 Example:
 
 ```typescript
-myImage.saveToStream(stream, extension);
+infinity.loadModule('infinity.stream');
+let stream = new infinity.stream();
+if ( myImage.saveToStream(stream, 'jpg', infinity.image.flag.jpeg_qualitygood) ) {
+  //...
+}
 ```
 
 ---
@@ -1369,7 +1384,7 @@ myImage.setChannel(myImage2, infinity.image.channel.green);
 
 ### setData() {: #infinity.image.setData_function .doc-function}
 
-Applies data from an pixel array to the image.
+Applies data from a pixel array to the image. The image must already be allocated with the matching size; the array must contain one row per image row (`data[y][x]`, bottom row first), otherwise an error is thrown. The pixel values have the same format as for [fill()](#infinity.image.fill_function).
 
 Signature:
 ```typescript
@@ -1379,7 +1394,7 @@ setData( data: infinity.image.pixelArray ): void
 Parameters:
 
 - data: [`infinity.image.pixelArray`](#infinity.image.pixelArray_interface)
-  >The pixel array to apply.
+  >The pixel array to apply, e.g. as returned by [getData()](#infinity.image.getData_function).
 
 
 Example:
@@ -1392,7 +1407,7 @@ myImage.setData(pixelArray);
 
 ### setPixel() {: #infinity.image.setPixel_function .doc-function}
 
-Sets the pixel color of an image at position (x, y).
+Sets the pixel color of an image at position (x, y), where y-coordinate `0` is the bottom row. For images with up to 8 bits per pixel, `color` is the palette index, otherwise the color as `0xAARRGGBB` (see [getPixel()](#infinity.image.getPixel_function)).
 
 Signature:
 ```typescript
@@ -1421,7 +1436,7 @@ myImage.setPixel(160, 120, 190904);
 
 ### setSize() {: #infinity.image.setSize_function .doc-function}
 
-Sets the width, height and the bits per pixel value of the image.
+Allocates a new, empty image with the given type, width, height and bits per pixel, replacing the current image. Returns `false` if `width`, `height` or `bpp` is not greater than `0` or the image cannot be allocated.
 
 Signature:
 ```typescript
@@ -1449,31 +1464,6 @@ Example:
 
 ```typescript
 myImage.setSize(infinity.image.type.bitmap, 640, 480, 32);
-```
-
----
-
-### setThumbnail() {: #infinity.image.setThumbnail_function .doc-function}
-
-Attaches a thumbnail to the image.
-
-Signature:
-```typescript
-setThumbnail( src: infinity.image ): boolean
-```
-
-Parameters:
-
-- src: `infinity.image`
-  >An `infinity.image` object instance to attach the thumbnail from.
-
-
-Return type: `boolean`
-
-Example:
-
-```typescript
-myImage.setThumbnail(myImage2);
 ```
 
 ---
@@ -1536,7 +1526,7 @@ myImage.threshold(127);
 
 ### thumbnail() {: #infinity.image.thumbnail_function .doc-function}
 
-Creates a thumbnail out of the picture inside the object instance.
+Creates a thumbnail out of the picture inside the object instance and stores it in `dest`. The current image is not changed.
 
 Signature:
 ```typescript
@@ -1584,7 +1574,7 @@ Parameters:
   >Second tone mapping algorithm parameter (algorithm dependant).
 
 
-Return type: `boolean`
+Return type: `boolean` - `false` if the image cannot be converted. `fattal02` returns `false` for images smaller than 32 pixels in width or height (FreeImage crashes there).
 
 Example:
 
@@ -1604,7 +1594,7 @@ myImage.toneMapping(infinity.image.tmo.drago03, firstParam, secondParam);
 
 Extends: `Array<Array<number>>`
 
-An multidimensional array of numbers.
+A two-dimensional array of pixel values: an array of rows (bottom row first), each an array of the pixel values of that row.
 
 
 

@@ -1,6 +1,6 @@
 ﻿# infinity.zlib
 
-Provides gzip compression and decompression functionality for strings, files and streams.
+Provides gzip compression and decompression functionality for strings, files and streams. The stream functions require the module `infinity.stream` for creating the [infinity.stream](infinity.stream.md) objects.
 
 Module: `infinity.zlib`
 
@@ -39,7 +39,7 @@ console.debug(extractedData);
 
 ## compress() {: #infinity.zlib.compress_function .doc-function}
 
-Compresses the given string with gzip and returns the results.
+Compresses the given string with gzip and returns the compressed data as a Base64-encoded string. The string is converted to bytes with UTF-8 before compression (before version 3.11 with the system default encoding, i.e. the ANSI code page under Windows, where characters outside of it were lost).
 
 Signature:
 ```
@@ -58,14 +58,14 @@ Example:
 
 ```typescript
 infinity.loadModule('infinity.zlib');
-let compressedData = infinity.zlib.compress(dataToCompress);
+let compressedData = infinity.zlib.compress('Hello World');
 ```
 
 ---
 
 ## compressFile() {: #infinity.zlib.compressFile_function .doc-function}
 
-Reads out the contents of a file, compresses them with gzip and writes the results to a file at the given location.
+Reads out the contents of a file, compresses them with gzip and writes the results to a file at the given location. An existing output file is overwritten. Throws an error if a file cannot be opened.
 
 Signature:
 ```
@@ -92,7 +92,7 @@ infinity.zlib.compressFile('dataToCompress.txt', 'compressedData.gz');
 
 ## compressStream() {: #infinity.zlib.compressStream_function .doc-function}
 
-Reads the contents of a stream, compresses them with gzip and writes the results to another given stream.
+Reads the complete contents of a stream (from its beginning), compresses them with gzip and writes the results to another given stream, starting at the beginning of the output stream (existing data is overwritten, but the output stream is not truncated).
 
 Signature:
 ```
@@ -112,14 +112,26 @@ Example:
 
 ```typescript
 infinity.loadModule('infinity.zlib');
-infinity.zlib.compressStream(inStream, outStream);
+infinity.loadModule('infinity.stream');
+
+let inStream = new infinity.stream();
+let outStream = new infinity.stream();
+
+try {
+  inStream.writeRawString('Hello World');
+  infinity.zlib.compressStream(inStream, outStream);
+  console.debug(outStream.size + ' bytes');
+} finally {
+  inStream.free();
+  outStream.free();
+}
 ```
 
 ---
 
 ## extract() {: #infinity.zlib.extract_function .doc-function}
 
-Attempts to decompress the given string with gzip and returns the results.
+Decompresses the given Base64-encoded gzip data (as returned by [compress()](#infinity.zlib.compress_function)) and returns the result as a string. The encoding is detected: a byte order mark (BOM), otherwise UTF-8 if the data is valid UTF-8, else Windows-1252 (so data compressed by older versions under Windows can still be read). Throws an error if the data cannot be decompressed.
 
 Signature:
 ```
@@ -129,7 +141,7 @@ extract( value: string ): string
 Parameters:
 
 - value: `string`
-  >The gzip-compressed contents to decompress.
+  >The Base64-encoded gzip-compressed data to decompress.
 
 
 Return type: `string`
@@ -145,7 +157,7 @@ let extractedData = infinity.zlib.extract(compressedData);
 
 ## extractFile() {: #infinity.zlib.extractFile_function .doc-function}
 
-Reads out the contents of a file, attempts to decompress them with gzip, and writes the results to a file at the given location.
+Reads out the contents of a file, attempts to decompress them with gzip, and writes the results to a file at the given location. An existing output file is overwritten. Throws an error if a file cannot be opened or the data cannot be decompressed.
 
 Signature:
 ```
@@ -172,7 +184,7 @@ infinity.zlib.extractFile('compressedData.gz', 'extractedData.txt');
 
 ## extractStream() {: #infinity.zlib.extractStream_function .doc-function}
 
-Reads the contents of a stream, attempts to decompress them with gzip, and writes the results to another given stream.
+Reads the complete contents of a stream (from its beginning), attempts to decompress them with gzip, and writes the results to another given stream, starting at the beginning of the output stream (existing data is overwritten, but the output stream is not truncated). Throws an error if the data cannot be decompressed.
 
 Signature:
 ```
@@ -182,7 +194,7 @@ extractStream( inStream: infinity.stream, outStream: infinity.stream ): void
 Parameters:
 
 - inStream: [`infinity.stream`](infinity.stream.md)
-  >The stream object to compress from. See [infinity.stream](infinity.stream.md).
+  >The stream object containing the compressed data. See [infinity.stream](infinity.stream.md).
 
 - outStream: [`infinity.stream`](infinity.stream.md)
   >The stream object to write to. See [infinity.stream](infinity.stream.md).
@@ -192,5 +204,8 @@ Example:
 
 ```typescript
 infinity.loadModule('infinity.zlib');
+infinity.loadModule('infinity.stream');
 infinity.zlib.extractStream(inStream, outStream);
+outStream.position = 0;
+let text = outStream.readRawString(infinity.encoding.utf8);
 ```

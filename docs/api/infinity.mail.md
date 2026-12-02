@@ -30,6 +30,7 @@ Example:
 
 ```typescript
 infinity.loadModule('infinity.mail');
+infinity.loadModule('infinity.fileSystem');
 
 let myMail = new infinity.mail();
 
@@ -45,7 +46,6 @@ myMail.userAgent = 'INFINITY.JS';
 myMail.recipients = ['recipient@site.com', 'secondRecipient@site.com'];
 myMail.cc = ['copyRecipient@site.com'];
 myMail.bcc = ['blindCopyRecipient@site.com'];
-myMail.envelopeTo = 'recipient@site.com';
 
 myMail.subject = 'Mailsubject';
 
@@ -66,10 +66,13 @@ myMail.attachments = [{
   contentId: 'att01.bmp',
   contentDisposition: 'inline',
   storedFilePath: infinity.current.root + '../image.bmp'
-}]
+}];
 
-
-myMail.saveToFile(infinity.current.root + '../mail.eml');
+try {
+  myMail.saveToFile(infinity.current.root + '../mail.eml');
+} finally {
+  myMail.free();
+}
 ```
 
 
@@ -86,7 +89,7 @@ CC: <copyRecipient@site.com>
 Organization: Corporation Institution
 X-Mailer: INFINITY.JS
 X-Priority: 3 (Normal)
-Subject: Mailsubject [T-5LHR1OS2MM-69]
+Subject: Mailsubject
 Date: Thu, 8 Apr 2021 16:24:33 +0000
 Content-Transfer-Encoding: 7bit
 Content-Type: multipart/related;
@@ -224,8 +227,12 @@ let myMail = new infinity.mail();
 
 Type: [`infinity.mail.attachmentArray`](#infinity.mail.attachmentArray_interface)
 
-Gets or sets the attachments for the current email. The data must be passed and will be retreived inside an [`infinity.mail.stringArray`](#infinity.mail.stringArray_interface). See the example on top of this page for more information.
+Gets or sets the attachments for the current email. The data must be passed and will be retrieved inside an [`infinity.mail.attachmentArray`](#infinity.mail.attachmentArray_interface). See the example on top of this page for more information.
 Note that this property is not a real array and it cannot be modified, so `myMail.attachments.push()` will not work. You need to assign an array with attachment items to this property.
+
+When a message is loaded, its attachments are only read if the mail object was created with `parseAttachments` set to `true` (see the [constructor](#infinity.mail.constructor_function)). They are stored as temporary files, referenced by `storedFilePath`.
+
+Important: the temporary files of loaded attachments are deleted when the mail object is freed or cleared and when another message is loaded, so copy them before if you want to keep them. If you assign loaded attachments to the `attachments` property again, their temporary files stay with the mail object. Files of attachments that you assign yourself are never deleted by the mail object (before 3.11 they were deleted like the temporary files).
 
 ---
 
@@ -233,7 +240,9 @@ Note that this property is not a real array and it cannot be modified, so `myMai
 
 Type: [`infinity.mail.stringArray`](#infinity.mail.stringArray_interface)
 
-Gets or sets the blind carbon copy recipients for the current email. The data must be passed and will be retreived inside an [`infinity.mail.stringArray`](#infinity.mail.stringArray_interface). See the example on top of this page for more information.
+Gets or sets the blind carbon copy recipients for the current email. The data must be passed and will be retrieved inside an [`infinity.mail.stringArray`](#infinity.mail.stringArray_interface). See the example on top of this page for more information. An error is thrown if one of the addresses is invalid.
+
+The `BCC` addresses are not written to the message header; [`infinity.smtp.client`](infinity.smtp.md#infinity.smtp.client_class) sends the message to them, too.
 
 ---
 
@@ -241,7 +250,7 @@ Gets or sets the blind carbon copy recipients for the current email. The data mu
 
 Type: `string`
 
-Gets or sets the boundary for the current email.
+Gets or sets the MIME boundary that separates the parts of a multipart email. A random boundary (`_NextPart_` followed by random characters) is generated for new mail objects.
 
 ---
 
@@ -249,7 +258,7 @@ Gets or sets the boundary for the current email.
 
 Type: [`infinity.mail.stringArray`](#infinity.mail.stringArray_interface)
 
-Gets or sets the `CC` header for the current email. The data must be passed and will be retreived inside an [`infinity.mail.stringArray`](#infinity.mail.stringArray_interface). See the example on top of this page for more information.
+Gets or sets the `CC` header for the current email. The data must be passed and will be retrieved inside an [`infinity.mail.stringArray`](#infinity.mail.stringArray_interface). See the example on top of this page for more information. Invalid addresses are skipped.
 
 ---
 
@@ -257,7 +266,9 @@ Gets or sets the `CC` header for the current email. The data must be passed and 
 
 Type: `string`
 
-Gets or sets the character encoding for the current email.
+Gets or sets the character encoding for the current email. It is used for the header fields and for the body of a single-part email (multipart emails use the `charset` of each [content](#infinity.mail.contents_property) item). Default: `'utf-8'` (before 3.11: `'windows-1252'`).
+
+When writing, the text is converted for the charsets `utf-8`, `utf-7`, `iso-8859-1`, `iso-8859-15` and `windows-1252` (characters that the charset can't represent are replaced by a similar character or `?`); with any other charset, the text is not converted. When a message is loaded, this property contains the charset the text was decoded with: the declared charset, `utf-8` if the text is valid UTF-8 although a single-byte charset (US-ASCII, ISO-8859-1/-15, Windows-1252) or none is declared, otherwise `windows-1252` if none is declared. The same detection is used for each content part; header text outside of encoded words is decoded as UTF-8 if valid, otherwise as Windows-1252.
 
 ---
 
@@ -265,7 +276,7 @@ Gets or sets the character encoding for the current email.
 
 Type: [`infinity.mail.transferEncoding`](#infinity.mail.transferEncoding_enum)
 
-Gets or sets the `Content-Transfer-Encoding` header for the current email according to the [`infinity.mail.transferEncoding`](#infinity.mail.transferEncoding_enum) enum.
+Gets or sets the `Content-Transfer-Encoding` header for the current email according to the [`infinity.mail.transferEncoding`](#infinity.mail.transferEncoding_enum) enum. When the email is saved, the value is determined automatically from the [contents](#infinity.mail.contents_property) and [attachments](#infinity.mail.attachments_property) (`quotedPrintable` for a single-part email, `bit7` for multipart emails), so a value you set is overwritten.
 
 ---
 
@@ -273,7 +284,7 @@ Gets or sets the `Content-Transfer-Encoding` header for the current email accord
 
 Type: `string`
 
-Gets or sets the MIME `Content-Type` header for the current email.
+Gets or sets the MIME `Content-Type` header for the current email (without parameters, e.g. `text/plain` or `multipart/mixed`). When the email is saved, the value is determined automatically from the [contents](#infinity.mail.contents_property) and [attachments](#infinity.mail.attachments_property), so a value you set is overwritten: `text/plain` or `text/html` for a single content without attachments, `multipart/alternative` for a text and an HTML content without attachments or with attachments that all have a `contentId`, `multipart/related` for a single HTML content with attachments that all have a `contentId`, otherwise (attachments without `contentId`, or no HTML content) `multipart/mixed`.
 
 ---
 
@@ -281,8 +292,10 @@ Gets or sets the MIME `Content-Type` header for the current email.
 
 Type: [`infinity.mail.contentArray`](#infinity.mail.contentArray_interface)
 
-Gets or sets the contents for the current email. The data must be passed and will be retreived inside an [`infinity.mail.stringArray`](#infinity.mail.stringArray_interface). See the example on top of this page for more information.
+Gets or sets the contents for the current email. The data must be passed and will be retrieved inside an [`infinity.mail.contentArray`](#infinity.mail.contentArray_interface). See the example on top of this page for more information.
 Note that this property is not a real array and it cannot be modified, so `myMail.contents.push()` will not work. You need to assign an array with content items to this property.
+
+To save an email, the contents may contain at most one `text/plain` and one `text/html` item; other combinations cause an error when saving. Content items of multipart emails must use the transfer encoding `bit7`, `bit8` or `quotedPrintable`.
 
 ---
 
@@ -290,7 +303,7 @@ Note that this property is not a real array and it cannot be modified, so `myMai
 
 Type: `number`
 
-Gets or sets the `Date` header for the current email.
+Gets or sets the `Date` header for the current email, in milliseconds since 1970-01-01 (UTC). If no date is set, the current time is written when the email is saved. When a message is loaded, a date that can't be parsed or lies in the future is replaced by the current time.
 
 ---
 
@@ -298,7 +311,7 @@ Gets or sets the `Date` header for the current email.
 
 Type: `string`
 
-Gets or sets the delivery notification flag for the current email.
+Gets or sets the address that a read receipt is requested for (headers `Disposition-Notification-To` and `X-Confirm-Reading-To`). An empty string means no receipt is requested.
 
 ---
 
@@ -306,7 +319,7 @@ Gets or sets the delivery notification flag for the current email.
 
 Type: `string`
 
-Gets or sets the `X-Envelope-To` header for the current email.
+Gets or sets the envelope recipient of the current email. When a message is loaded, it is read from the `Envelope-To`, `X-Envelope-To` or `X-Originally-To` header. It is not written when the email is saved.
 
 ---
 
@@ -314,7 +327,9 @@ Gets or sets the `X-Envelope-To` header for the current email.
 
 Type: [`infinity.mail.headerArray`](#infinity.mail.headerArray_interface)
 
-Allows for additional headers to be added.
+Allows for additional header fields to be added when the email is saved. Assign an array of `{name, value}` objects; a name that occurs twice keeps the last value, and fields with an empty value are not written. Non-ASCII values are encoded with the email's [charset](#infinity.mail.charset_property).
+
+This property is only used for writing: when a message is loaded, header fields are not put into `extendedHeaders`, so it is empty afterwards.
 
 ---
 
@@ -338,7 +353,7 @@ Gets or sets the `Organization` header for the current email.
 
 Type: `infinity.mail.priority`
 
-Gets or sets the `X-Priority` header for the current email.
+Gets or sets the `X-Priority` header for the current email according to the [`infinity.mail.priority`](#infinity.mail.priority_enum) enum. Default: `normal`. Values outside the enum are limited to `0`...`4`.
 
 ---
 
@@ -346,7 +361,7 @@ Gets or sets the `X-Priority` header for the current email.
 
 Type: [`infinity.mail.stringArray`](#infinity.mail.stringArray_interface)
 
-Gets or sets the `To` header for the current email. The data must be passed inside an [`infinity.mail.stringArray`](#infinity.mail.stringArray_interface). See the example on top of this page for more information.
+Gets or sets the `To` header for the current email. The data must be passed and will be retrieved inside an [`infinity.mail.stringArray`](#infinity.mail.stringArray_interface). See the example on top of this page for more information. Invalid addresses are skipped.
 
 ---
 
@@ -378,7 +393,7 @@ Gets or sets the `Sender` header for the current email.
 
 Type: `string`
 
-Gets or sets the subject for the current email.
+Gets or sets the subject for the current email. Non-ASCII characters are encoded with the email's [charset](#infinity.mail.charset_property) when saving.
 
 ---
 
@@ -395,7 +410,7 @@ Gets or sets the `X-Mailer` header for the current email.
 
 Type: `string`
 
-Gets the data out of the `In-Reply-To` header of the current email.
+Gets the data out of the `In-Reply-To` header of a loaded email. It is written as `References` and `In-Reply-To` header when the email is saved.
 
 ---
 
@@ -403,7 +418,7 @@ Gets the data out of the `In-Reply-To` header of the current email.
 
 Type: `string`
 
-Gets the data out of the `Message-ID` header of the current email.
+Gets the data out of the `Message-ID` header of a loaded email. No message id is generated for new emails.
 
 ---
 
@@ -411,15 +426,17 @@ Gets the data out of the `Message-ID` header of the current email.
 
 Type: [`infinity.mail.multipartType`](#infinity.mail.multipartType_enum)
 
-Gets the data out of the `Message-ID` header of the current email according to the [`infinity.mail.multipartType`](#infinity.mail.multipartType_enum) enum. 
+Gets the multipart type of a loaded email according to the [`infinity.mail.multipartType`](#infinity.mail.multipartType_enum) enum: `alternative` for a `multipart/alternative` `Content-Type`, `other` for any other `multipart/...` type and `none` if the email is not a multipart email.
+
+The property is also available under the misspelled name `mulitpartType` of earlier versions (before 3.11 only under this name).
 
 ---
 
 ### receivedFrom {: #infinity.mail.receivedFrom_property .doc-property .doc-readonly}
 
-Type: `infinity.mail.stringArray`
+Type: [`infinity.mail.stringArray`](#infinity.mail.stringArray_interface)
 
-Gets the IPs of the servers from which the email has been received out of the `Received` header of the current email.
+Gets the IPv4 addresses found in the `Received` headers of a loaded email (each address once), starting with the server that handled the email first. Before 3.11 each address included the characters around it (e.g. `[192.0.2.20]`).
 
 ---
 
@@ -427,7 +444,7 @@ Gets the IPs of the servers from which the email has been received out of the `R
 
 Type: `number`
 
-Gets the size of the current email.
+Gets the size of the current email in bytes: the size of the stream or file it was loaded from, or the size of the stream or file it was last saved to. `0` for a new email that hasn't been saved yet.
 
 ---
 
@@ -441,13 +458,13 @@ Lets you create an INFINITY.JS mail object instance.
 
 Signature:
 ```typescript
-constructor( parseAttachment?: boolean)
+constructor( parseAttachment?: boolean )
 ```
 
 Parameters:
 
 - parseAttachment: `boolean`, optional
-  >Whether to include attachments when loading mail from a file.
+  >Whether to read the attachments when loading an email from a file or stream. If `true`, the attachments are stored as temporary files and listed in [`attachments`](#infinity.mail.attachments_property); otherwise they are skipped (and are missing if the email is saved again). Default: `false`.
 
 
 Example:
@@ -461,7 +478,7 @@ let myMail = new infinity.mail();
 
 ### clear() {: #infinity.mail.clear_function .doc-function}
 
-Clears all data from the mail object instance.
+Clears all data from the mail object instance and resets the properties to their defaults (a new random [`boundary`](#infinity.mail.boundary_property) is generated). The temporary files of loaded [attachments](#infinity.mail.attachments_property) are deleted (files of attachments you assigned yourself are kept).
 
 Signature:
 ```typescript
@@ -478,7 +495,7 @@ myMail.clear();
 
 ### free() {: #infinity.mail.free_function .doc-function}
 
-Frees the memory previously occupied by the mail object instance instance.
+Frees the memory previously occupied by the mail object instance. The temporary files of loaded [attachments](#infinity.mail.attachments_property) are deleted (files of attachments you assigned yourself are kept).
 
 Signature:
 ```typescript
@@ -495,7 +512,7 @@ myMail.free();
 
 ### getBestContent() {: #infinity.mail.getBestContent_function .doc-function}
 
-Returns the most appropriate HTML or text content of the current mail.
+Returns the most appropriate HTML or text content of the current mail: in a `multipart/alternative` part, the HTML content is preferred over the text content; otherwise the contents of the type found first (`text/html` or `text/plain`) are returned, several contents of that type separated by a line. Whether the result is HTML or text is not returned.
 
 Signature:
 ```typescript
@@ -505,7 +522,7 @@ getBestContent( replaceCID: boolean ): string
 Parameters:
 
 - replaceCID: `boolean`
-  >Specifies whether image data should be put inline in place of the previous `cid:` entries.
+  >Specifies whether `cid:` references to images in an HTML result should be replaced by the image data (as `data:` URL). This requires that the attachments have been read (see the [constructor](#infinity.mail.constructor_function)); only BMP, JPEG, PNG and GIF images are replaced.
 
 
 Return type: `string`
@@ -520,7 +537,7 @@ myMail.getBestContent(true);
 
 ### getHtmlContent() {: #infinity.mail.getHtmlContent_function .doc-function}
 
-Returns extracted html content from the email inside the mail object instance.
+Returns the content of the email as HTML: all `text/html` contents and all `text/plain` contents (HTML-encoded) in their order, separated by `<p><hr></p>`.
 
 Signature:
 ```typescript
@@ -530,7 +547,7 @@ getHtmlContent( replaceCID: boolean ): string
 Parameters:
 
 - replaceCID: `boolean`
-  >Specifies whether imaga data should be put inline in place of the previous `cid:` entries.
+  >Specifies whether `cid:` references to images should be replaced by the image data (as `data:` URL). This requires that the attachments have been read (see the [constructor](#infinity.mail.constructor_function)); only BMP, JPEG, PNG and GIF images are replaced.
 
 
 Return type: `string`
@@ -545,7 +562,7 @@ myMail.getHtmlContent(true);
 
 ### getTextContent() {: #infinity.mail.getTextContent_function .doc-function}
 
-Returns extracted text content from the email inside the mail object instance.
+Returns the content of the email as plain text: all `text/plain` contents and all `text/html` contents (converted to text) in their order, separated by a line `-----`.
 
 Signature:
 ```typescript
@@ -564,7 +581,9 @@ let textContent = myMail.getTextContent();
 
 ### loadFromFile() {: #infinity.mail.loadFromFile_function .doc-function}
 
-Loads data from the specified email-file into the mail object instance.
+Loads data from the specified email file (RFC 5322 format, CRLF or - since 3.11 - LF line endings) into the mail object instance. All previous data is cleared first.
+
+The file is read as it is: lines starting with `.` are text. Only data in SMTP transfer form (ending with a line that holds only `.`, e.g. files saved by `imap4` `retrieve()` before 3.11) is dot-unstuffed (the first `.` of lines starting with `..` is removed, the `.` line ends the message). Before 3.11 the first `.` of lines starting with `..` was always removed and a `.` line ended a single-part text.
 
 Signature:
 ```typescript
@@ -587,7 +606,7 @@ myMail.loadFromFile(infinity.current.root + '../mail.eml');
 
 ### loadFromStream() {: #infinity.mail.loadFromStream_function .doc-function}
 
-Loads data from the given stream into the mail object instance.
+Loads data from the given stream into the mail object instance, reading from the current position of the stream (set `position` to `0` to read a stream from the beginning). All previous data is cleared first.
 
 Signature:
 ```typescript
@@ -610,7 +629,7 @@ myMail.loadFromStream(stream);
 
 ### saveToFile() {: #infinity.mail.saveToFile_function .doc-function}
 
-Saves standard conform email data from the mail object instance to a file.
+Saves standard conform email data from the mail object instance to a file. An existing file is overwritten. The `BCC` addresses are not written.
 
 Signature:
 ```typescript
@@ -626,14 +645,14 @@ Parameters:
 Example:
 
 ```typescript
-myMail.saveToFile(fileName);
+myMail.saveToFile(infinity.current.root + '../mail.eml');
 ```
 
 ---
 
 ### saveToStream() {: #infinity.mail.saveToStream_function .doc-function}
 
-Saves standard conform email data from the mail object instance to the given stream.
+Saves standard conform email data from the mail object instance to the given stream, at its current position.
 
 Signature:
 ```typescript
@@ -670,15 +689,17 @@ An array containing objects with attachment data inside its properties. Note: th
 - #### name 
   >Type: `string`. The name of the attachment for the corresponding parameter of the `Content-Type` attachment header.
 - #### size
-  >Type: `number`. The size of the attachment in bytes.
+  >Type: `number`. The size of the attachment in bytes (must not be negative). It is not used when the email is saved.
+- #### contentType
+  >Type: `string`. The MIME content type of the attachment (e.g. `image/png`).
 - #### contentTransferEncoding
-  >Type: `infinity.mail.transferEncoding`. The transfer encoding for the attachment.
+  >Type: `infinity.mail.transferEncoding`. The transfer encoding of the attachment in a loaded email. When the email is saved, attachments are always encoded with `base64`.
 - #### contentId
   >Type: `string`. The content id ("cid") for e.g. inline insertion of the attachment into the email content.
 - #### contentDisposition
-  >Type: `string`. The entry for the `Content-Disposition` header.
+  >Type: `string`. The entry for the `Content-Disposition` header. When the email is saved, `inline` is written for `'inline'` and `attachment` for any other value.
 - #### storedFilePath
-  >Type: `string`. The filename, relative path (location relative to the folder with the used INFINITY.JS executable file) or absolute path to the attachment file.
+  >Type: `string`. The filename, relative path (location relative to the folder with the used INFINITY.JS executable file) or absolute path to the attachment file. Temporary files of loaded attachments are deleted when the mail object is freed or cleared, files you assigned yourself are kept (see [`attachments`](#infinity.mail.attachments_property)).
 
 ---
 
@@ -690,15 +711,15 @@ An array containing objects with content data inside its properties. Note: this 
 
 ### Properties:
 - #### contentType 
-  >Type: `string`. The MIME content type for the corresponding email header.
+  >Type: `string`. The MIME content type of the content (e.g. `text/plain` or `text/html`; empty for an item that only holds nested `items`).
 - #### contentTransferEncoding
   >Type: `infinity.mail.transferEncoding`. The transfer encoding for the email body content.
 - #### charset
   >Type: `string`. The character encoding identifier for the email body content.
 - #### text
-  >Type: `string`. The email body content.
+  >Type: `string`. The email body content (decoded).
 - #### items
-  >Type: `infinity.mail.contentArray`.
+  >Type: `infinity.mail.contentArray`. The nested contents of a loaded multipart part (e.g. the text and HTML content of a `multipart/alternative` part inside a `multipart/mixed` email); empty for a text or HTML content.
 
 
 ---
@@ -736,13 +757,13 @@ An array of strings.
 Values:
 
 - none: `0`
-  >Stands for.
+  >Not a multipart email.
 
 - alternative: `1`
-  >Stands for the `multipart/related` `Content-Type` header declaration.
+  >Stands for the `multipart/alternative` `Content-Type` header declaration.
 
 - other: `2`
-  >Stands for the `multipart/other` `Content-Type` header declaration.
+  >Stands for any other `multipart/...` `Content-Type` header declaration (e.g. `multipart/mixed` or `multipart/related`).
 
 Example:
 
@@ -768,11 +789,11 @@ Values:
 - normal: `2`
   >Stands for the `3 (Normal)` `X-Priority` email header declaration.
 
-- higher: `3`
-  >Stands for the `2 (Higher)` `X-Priority` email header declaration.
+- high: `3`
+  >Stands for the `2 (High)` `X-Priority` email header declaration.
 
 - highest: `4`
-  >Stands for the `1 (Highest)` `X-Priority` email header declaration.
+  >Stands for the `1 (Highest)` `X-Priority` email header declaration. Also available under the name `epHighest` of earlier versions (before 3.11 only under this name).
 
 Example:
 

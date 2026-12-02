@@ -1,6 +1,6 @@
 ﻿# infinity.template
 
-Provides extended HTML templating functionality with variables, conditional execution, and loops by using a special syntax and tag names.
+Provides HTML templating functionality with variables, conditional execution, loops and includes by using a special syntax inside curly brackets.
 
 Module: `infinity.template`
 
@@ -13,13 +13,28 @@ Module: `infinity.template`
 </div>
 
 
+## Template Syntax
+
+A template is an HTML file containing expressions in curly brackets. The template is compiled into a script that is executed in a separate JavaScript engine when [render()](#infinity.template.render_function) is called. All properties of [`vars`](#infinity.template.vars_property) and [`html`](#infinity.template.html_property) are available as global variables inside the template expressions.
+
+| Syntax | Description |
+|--------|-------------|
+| `{%expression}` | Outputs the result of the JavaScript expression (e.g. `{%name}` or `{%i + 1}`). The output is not encoded; string values of `vars` are HTML entity encoded before rendering, values of `html` are not. |
+| `{#if condition}` ... `{:else if condition}` ... `{:else}` ... `{/if}` | Conditional output. |
+| `{#each items as item}` ... `{/each}`<br>`{#each items as item, index}` ... `{/each}` | Loop over the elements of an array (`items` must be a variable name). |
+| `{@code statements}` | Executes JavaScript statements (e.g. `{@code var count = 0;}`). |
+| `{@include file.html}`<br>`{@include file.html vars (a, b) html (c)}` | Renders another template file from the document root folder (the file name may only contain letters, digits, `_`, `.` and `-`) at this position. The listed variables are passed to the `vars` or `html` object of the included template (a space is required between `vars`/`html` and the opening parenthesis). |
+
+HTML comments (`<!-- ... -->`) are removed from the output and expressions inside comments are not evaluated. Inside the template, the global variables `documentRoot`, `caching`, `expire` and `debug` contain the settings of the rendering template object.
+
+
 Example:
 
 main.ts:
 ```typescript
 infinity.loadModule('infinity.http');
 
-let myServer = new infinity.http.server(false, false, false, false, 80, 1024, 64, 104857600, 5.0);
+let myServer = new infinity.http.server(false, false, false, false, false, 80);
 
 myServer.registerHandler(infinity.http.server.handler.custom, '/', '/custom.js');
 
@@ -40,13 +55,22 @@ infinity.loadModule('infinity.template');
 
 let myTemplate = new infinity.template(infinity.current.root + '../templates/');
 
-myTemplate.loadFromFile('index.html');
+try {
+  let isCached = myTemplate.loadFromFile('index.html');
 
-myTemplate.vars['content'] = 'Loaded variable content';
-myTemplate.vars['muchdata'] = ['Data1', 'Data2', 'Data3'];
-myTemplate.vars['muchinfo'] = [{title:'Title1', key:'Info1'}, {title:'Title2', key:'Info2'}, {title:'Title3', key:'Info3'}];
+  if (!isCached) {
+    myTemplate.vars['content'] = 'Loaded variable content';
+    myTemplate.vars['muchdata'] = ['Data1', 'Data2', 'Data3'];
+    myTemplate.vars['muchinfo'] = [{title: 'Title1', key: 'Info1'}, {title: 'Title2', key: 'Info2'}];
+    myTemplate.html['tag'] = '<b>bold</b>';
+  }
 
-infinity.http.response.contentText = myTemplate.render();
+  infinity.http.response.contentType = 'text/html; charset="UTF-8"';
+  infinity.http.response.encoding = infinity.encoding.utf8;
+  infinity.http.response.contentText = myTemplate.render();
+} finally {
+  myTemplate.free();
+}
 ```
 
 
@@ -57,33 +81,24 @@ index.html:
 <title>INFINITY.JS Template</title>
 </head>
 <body>
-<if:write if:set-content="vars['content']">Default content</if:write>
+<p>{%content}</p>
+<p>Not encoded: {%tag}</p>
 
-
-<if:if if:condition="vars['muchdata'] && Array.isArray(vars['muchdata'])">
+{#if muchdata.length > 0}
   <ul>
-    <if:loop if:items="vars['muchdata']" if:element="item" if:info="info">
-      <li>
-        <if:write if:set-content="item">Default Data</if:write>
-      </li>
-    </if:loop>
+  {#each muchdata as item, i}
+    <li>{%i + 1}: {%item}</li>
+  {/each}
   </ul>
-</if:if>
+{:else}
+  <p>No data</p>
+{/if}
 
-<if:if if:condition="vars['muchinfo'] && Array.isArray(vars['muchinfo'])">
-  <table border="1" cellspacing="0">
-    <if:loop if:items="vars['muchinfo']" if:element="item" if:info="info">
-      <tr>
-        <td>
-          <if:write if:set-content="item['title']">Default Title</if:write>
-        </td>
-        <td>
-          <if:write if:set-content="item['key']">Default Info</if:write>
-        </td>
-      </tr>
-    </if:loop>
-  </table>
-</if:if>
+<table border="1" cellspacing="0">
+{#each muchinfo as info}
+  <tr><td>{%info.title}</td><td>{%info.key}</td></tr>
+{/each}
+</table>
 
 </body>
 </html>
@@ -115,9 +130,10 @@ The class for operating with HTML templates in INFINITY.JS.
 
 - [caching](#infinity.template.caching_property)
 - [debug](#infinity.template.debug_property)
-- [expire](#infinity.template.expire_property)
-- [vars](#infinity.template.vars_property)
 - [documentRoot](#infinity.template.documentRoot_property)
+- [expire](#infinity.template.expire_property)
+- [html](#infinity.template.html_property)
+- [vars](#infinity.template.vars_property)
 
 **Methods:**
 
@@ -137,7 +153,7 @@ Example:
 
 ```typescript
 infinity.loadModule('infinity.template');
-let myTemplate = new infinity.template(documentRoot);
+let myTemplate = new infinity.template(infinity.current.root + '../templates/');
 ```
 
 ---
@@ -150,7 +166,7 @@ let myTemplate = new infinity.template(documentRoot);
 
 Type: `boolean`
 
-Specifies whether template caching should be used.
+Specifies whether the rendered HTML output should be cached. If enabled, [render()](#infinity.template.render_function) stores its result in a cache (shared by all template objects, identified by the template name), and [loadFromFile()](#infinity.template.loadFromFile_function) / [loadFromStream()](#infinity.template.loadFromStream_function) load the cached output instead of the template (and return `true`), as long as the cache entry has not expired. A cached output is returned by [render()](#infinity.template.render_function) unchanged, regardless of the current variables. Default: `false`.
 
 ---
 
@@ -158,31 +174,7 @@ Specifies whether template caching should be used.
 
 Type: `boolean`
 
-Prints out the template file content directly to the output
-
----
-
-### expire {: #infinity.template.expire_property .doc-property}
-
-Type: `number`
-
-Gets or sets the cache expiration time in seconds.
-
----
-
-### html {: #infinity.template.html_property .doc-property}
-
-Type: `object`
-
-Holds the compiled HTML output of a template.
-
----
-
-### vars {: #infinity.template.vars_property .doc-property}
-
-Type: `object`
-
-This property acts as a global array across templates. It can be filled with data and used for output throughout the templates.
+If set to `true`, [render()](#infinity.template.render_function) returns the JavaScript source code generated from the template instead of the rendered output. Default: `false`.
 
 ---
 
@@ -190,7 +182,31 @@ This property acts as a global array across templates. It can be filled with dat
 
 Type: `string`
 
-Gets the path to the root folder for the template files.
+Gets the absolute path to the root folder for the template files (with trailing path delimiter).
+
+---
+
+### expire {: #infinity.template.expire_property .doc-property}
+
+Type: `number`
+
+Gets or sets the cache expiration time in seconds for the rendered output (see [caching](#infinity.template.caching_property)). `0` (the default) means that cached output does not expire. Negative values throw an error.
+
+---
+
+### html {: #infinity.template.html_property .doc-property}
+
+Type: `object`
+
+Variables for the template that are not HTML entity encoded (e.g. HTML fragments). Each property of the object is available as global variable inside the template. Every template object has its own `html` object (up to 3.10 it was shared by all template objects of a runtime).
+
+---
+
+### vars {: #infinity.template.vars_property .doc-property}
+
+Type: `object`
+
+Variables for the template. Each property of the object is available as global variable inside the template. All string values (also inside nested objects and arrays) are HTML entity encoded before rendering. Every template object has its own `vars` object (up to 3.10 it was shared by all template objects of a runtime). Variables passed to an included template with `@include ... vars(...)` are encoded only once (up to 3.10 they were encoded twice).
 
 ---
 
@@ -210,7 +226,7 @@ constructor( documentRoot: string )
 Parameters:
 
 - documentRoot: `string`
-  >The path to the root folder for the template files.
+  >The path to the root folder for the template files. Template names passed to the other methods are relative to this folder.
 
 
 Example:
@@ -224,7 +240,7 @@ let myTemplate = new infinity.template(infinity.current.root + '../templates/');
 
 ### clear() {: #infinity.template.clear_function .doc-function}
 
-Clears the current loaded template from memory.
+Clears the currently loaded template from memory and resets [vars](#infinity.template.vars_property) and [html](#infinity.template.html_property) to empty objects.
 
 Signature:
 ```typescript
@@ -241,7 +257,7 @@ myTemplate.clear();
 
 ### free() {: #infinity.template.free_function .doc-function}
 
-Frees the memory previously occupied by the template object instance.
+Frees the memory previously occupied by the template object instance. The instance must not be used afterwards.
 
 Signature:
 ```typescript
@@ -258,7 +274,7 @@ myTemplate.free();
 
 ### invalidate() {: #infinity.template.invalidate_function .doc-function}
 
-Clears the template cache for the specified template.
+Removes the cached rendered output of the specified template (see [caching](#infinity.template.caching_property)).
 
 Signature:
 ```typescript
@@ -268,7 +284,7 @@ invalidate( templateName: string ): void
 Parameters:
 
 - templateName: `string`
-  >The templateName which should be invalidated inside the cache.
+  >The name of the template (relative to the document root) which should be invalidated inside the cache.
 
 
 
@@ -282,7 +298,7 @@ myTemplate.invalidate('index.html');
 
 ### isCached() {: #infinity.template.isCached_function .doc-function}
 
-Reports whether there is a cached template for the specified script.
+Reports whether there is a non-expired cached rendered output for the specified template. Always returns `false` if [caching](#infinity.template.caching_property) is disabled.
 
 Signature:
 ```typescript
@@ -292,7 +308,7 @@ isCached( templateName: string ): boolean
 Parameters:
 
 - templateName: `string`
-  >The script for which the template cache should be checked.
+  >The name of the template (relative to the document root) for which the cache should be checked.
 
 
 Return type: `boolean`
@@ -307,7 +323,7 @@ myTemplate.isCached('index.html');
 
 ### loadFromFile() {: #infinity.template.loadFromFile_function .doc-function}
 
-Loads a template from the specified file into memory.
+Loads a template from the specified file (relative to the document root) into memory. Returns `true` if [caching](#infinity.template.caching_property) is enabled and a cached rendered output of the template was loaded instead; in this case, the variables do not need to be set before calling [render()](#infinity.template.render_function). Compiled templates are cached internally and recompiled when the file changes.
 
 Signature:
 ```typescript
@@ -317,7 +333,7 @@ loadFromFile( templateName: string ): boolean
 Parameters:
 
 - templateName: `string`
-  >The templateName to be loaded.
+  >The name of the template file to be loaded.
 
 
 Return type: `boolean`
@@ -332,11 +348,11 @@ myTemplate.loadFromFile('index.html');
 
 ### loadFromStream() {: #infinity.template.loadFromStream_function .doc-function}
 
-Loads a template from the specified stream into memory.
+Loads a template from the specified stream into memory. Returns `true` if [caching](#infinity.template.caching_property) is enabled and a cached rendered output for the given template name was loaded instead. Note that the compiled template is cached internally under the given template name: once a template has been compiled for a name, later calls with the same name use the compiled template and do not read the stream again.
 
 Signature:
 ```typescript
-loadFromStream( stream: infinity.stream, scriptName: string ): boolean
+loadFromStream( stream: infinity.stream, templateName: string ): boolean
 ```
 
 Parameters:
@@ -344,8 +360,8 @@ Parameters:
 - stream: [`infinity.stream`](infinity.stream.md)
   >The stream object to load from.
 
-- scriptName: `string`
-  >The scriptName to be loaded.
+- templateName: `string`
+  >The name identifying the template (used for caching and error messages).
 
 
 Return type: `boolean`
@@ -353,14 +369,14 @@ Return type: `boolean`
 Example:
 
 ```typescript
-myTemplate.loadFromStream(stream, scriptName);
+myTemplate.loadFromStream(stream, 'generated.html');
 ```
 
 ---
 
 ### render() {: #infinity.template.render_function .doc-function}
 
-Outputs the template contents to the client with its instructions carried out.
+Executes the loaded template with the current [`vars`](#infinity.template.vars_property) and [`html`](#infinity.template.html_property) and returns the rendered output. Throws an error if the template contains a syntax or runtime error.
 
 Signature:
 ```typescript
@@ -372,7 +388,7 @@ Return type: `string`
 Example:
 
 ```typescript
-myTemplate.render();
+infinity.http.response.contentText = myTemplate.render();
 ```
 
 

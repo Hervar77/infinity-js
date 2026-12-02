@@ -70,7 +70,7 @@ Then you'll usually need to set the [`authMode`](#infinity.pop3.client.authMode_
 You can also set the [`timeout`](#infinity.pop3.client.timeout_property) to limit the time that the client will try to connect to the server.
 
 After setting the properties, you can use the [`connect()`](#infinity.pop3.client.connect_function) method to establish a connection to the POP3 server, followed by calls to the other methods to list or retrieve messages.
-Make sure to call the [`free()`](#infinity.pop3.client.free_function) nethod when finished, to release the memory allocated by the client object.
+Make sure to call the [`free()`](#infinity.pop3.client.free_function) method when finished, to release the memory allocated by the client object.
 
 Example:
 
@@ -105,7 +105,7 @@ try {
 
 Type: `boolean`
 
-Allows the deprecated ssl unsafe legacy renegotiation. This should be avoided and the server's ssl version should be fixed, instead. If that is not possible, then this option can be used to let the POP3 client establish a connection nonetheless.
+Allows the deprecated ssl unsafe legacy renegotiation. This should be avoided and the server's ssl version should be fixed, instead. If that is not possible, then this option can be used to let the POP3 client establish a connection nonetheless. Default: `false`.
 
 ---
 
@@ -113,7 +113,7 @@ Allows the deprecated ssl unsafe legacy renegotiation. This should be avoided an
 
 Type: `infinity.pop3.client.authMode`
 
-Gets and sets the authorization mode for the POP3 client to use, according to [`infinity.pop3.client.authMode`](#infinity.pop3.client.authMode_enum)
+Gets and sets the authorization mode for the POP3 client to use, according to [`infinity.pop3.client.authMode`](#infinity.pop3.client.authMode_enum). Default: `userPass`.
 
 ---
 
@@ -121,7 +121,9 @@ Gets and sets the authorization mode for the POP3 client to use, according to [`
 
 Type: `infinity.pop3.client.encryptMode`
 
-Gets and sets the encryption mode for the POP3 client to use according to [`infinity.pop3.client.encryptMode`](#infinity.pop3.client.encryptMode_enum)
+Gets and sets the encryption mode for the POP3 client to use according to [`infinity.pop3.client.encryptMode`](#infinity.pop3.client.encryptMode_enum). Default: `none`.
+
+With `sslTls`, the client uses implicit TLS if [`port`](#infinity.pop3.client.port_property) is `995`, and explicit TLS (STLS) on any other port. The server must offer STLS, otherwise `connect()` fails (since 3.11; before, the client went on unencrypted and sent the login data in plain text).
 
 ---
 
@@ -145,7 +147,7 @@ Gets and sets the password for authorization.
 
 Type: `number`
 
-Gets and sets the communication port of the POP3 server.
+Gets and sets the communication port of the POP3 server. Default: `110`.
 
 ---
 
@@ -153,7 +155,7 @@ Gets and sets the communication port of the POP3 server.
 
 Type: `number`
 
-Gets and sets the connection timeout in milliseconds.
+Gets and sets the timeout in milliseconds, used both for connecting and for reading server responses. Default: `5000`.
 
 ---
 
@@ -161,15 +163,7 @@ Gets and sets the connection timeout in milliseconds.
 
 Type: `boolean`
 
-Allows deprecated, unsafe ssl connections. This should be avoided and the server's ssl version should be fixed, instead. If that is not possible, then this option can be used to let the POP3 client establish a connection nonetheless.
-
----
-
-### useLegacyServerConnect {: #infinity.pop3.client.useLegacyServerConnect_property .doc-property}
-
-Type: `boolean`
-
-Allows deprecated, unsafe ssl connections. This should be avoided and the server's ssl version should be fixed, instead. If that is not possible, then this option can be used to let the POP3 client establish a connection nonetheless.
+Allows deprecated, unsafe ssl connections. This should be avoided and the server's ssl version should be fixed, instead. If that is not possible, then this option can be used to let the POP3 client establish a connection nonetheless. Default: `false`.
 
 ---
 
@@ -185,7 +179,7 @@ Gets and sets the username for authorization.
 
 Type: `boolean`
 
-This option will turn on ssl certificate validation, which will result in a connection error if the server's ssl certificate is not valid (e.g. self-signed).
+This option will turn on ssl certificate validation, which will result in a connection error if the server's ssl certificate is not valid (e.g. self-signed). Default: `false`.
 
 ---
 
@@ -213,7 +207,7 @@ let myClient = new infinity.pop3.client();
 
 ### connect() {: #infinity.pop3.client.connect_function .doc-function}
 
-Connects to the POP3 server. The initial [properties](#infinity.pop3.client.authMode_property) should be set by the time connect() is called.
+Connects to the POP3 server and logs in. The initial [properties](#infinity.pop3.client.authMode_property) should be set by the time connect() is called.
 
 Signature:
 ```typescript
@@ -230,7 +224,7 @@ myClient.connect();
 
 ### count() {: #infinity.pop3.client.count_function .doc-function}
 
-Returns the number of new messages on the POP3 server.
+Returns the number of messages in the mailbox on the POP3 server (POP3 `STAT` command). Messages marked for deletion in the current session are not counted.
 
 Signature:
 ```typescript
@@ -242,14 +236,14 @@ Return type: `number`
 Example:
 
 ```typescript
-let newMessagesCount = myClient.count();
+let messageCount = myClient.count();
 ```
 
 ---
 
 ### delete() {: #infinity.pop3.client.delete_function .doc-function}
 
-Deletes a message from the POP3 server.
+Marks a message on the POP3 server for deletion (POP3 `DELE` command). As specified in the POP3 protocol, the server removes the marked messages when the session is ended with [`disconnect()`](#infinity.pop3.client.disconnect_function) (which sends `QUIT`).
 
 Signature:
 ```typescript
@@ -258,11 +252,13 @@ delete( msgNum: number ): boolean
 
 Parameters:
 
-- msgNum: ``
+- msgNum: `number`
   >The number of the message to delete.
 
 
 Return type: `boolean`
+
+Returns `true` if the server accepted the command.
 
 Example:
 
@@ -274,7 +270,7 @@ myClient.delete(1);
 
 ### disconnect() {: #infinity.pop3.client.disconnect_function .doc-function}
 
-Disconnects from the server.
+Ends the POP3 session by sending the `QUIT` command, which makes the server remove the messages marked for deletion.
 
 Signature:
 ```typescript
@@ -291,7 +287,7 @@ myClient.disconnect();
 
 ### free() {: #infinity.pop3.client.free_function .doc-function}
 
-Frees the memory previously occupied by the POP3 client object instance.
+Frees the memory previously occupied by the POP3 client object instance. An open connection is closed first.
 
 Signature:
 ```typescript
@@ -308,11 +304,12 @@ myClient.free();
 
 ### list() {: #infinity.pop3.client.list_function .doc-function}
 
-Returns a [`infinity.pop3.listArray`](#infinity.pop3.listArray_interface) of new messages on the POP3 server.
+Returns a [`infinity.pop3.listArray`](#infinity.pop3.listArray_interface) with the number and size of all messages on the POP3 server (POP3 `LIST` command). If a message number is specified, a single `{msgNum, size}` object for that message is returned instead of an array; an error is thrown if the message does not exist.
 
 Signature:
 ```typescript
-list( msgNum?: number ): infinity.pop3.listArray
+list(): infinity.pop3.listArray
+list( msgNum: number ): {msgNum: number, size: number}
 ```
 
 Parameters:
@@ -322,7 +319,7 @@ Parameters:
 
 
 
-Return type: [`infinity.pop3.listArray`](#infinity.pop3.listArray_interface)
+Return type: [`infinity.pop3.listArray`](#infinity.pop3.listArray_interface) or `{msgNum: number, size: number}`
 
 Example:
 
@@ -335,11 +332,12 @@ console.debug(messageList[0]['size']);
 
 ### retrieve() {: #infinity.pop3.client.retrieve_function .doc-function}
 
-Retrieves a message from the server.
+Retrieves a raw (undecoded) message from the server. Without a filename the message is returned as a string, otherwise it is written to the file and nothing is returned. You can parse the message with [`infinity.mail`](infinity.mail.md).
 
 Signature:
 ```typescript
-retrieve( msgNum: number, fileName?: string ): string
+retrieve( msgNum: number ): string
+retrieve( msgNum: number, filename: string ): void
 ```
 
 Parameters:
@@ -347,24 +345,24 @@ Parameters:
 - msgNum: `number`
   >The number of the message to retrieve.
 
-- fileName: `string`, optional
+- filename: `string`, optional
   >If a filename is specified, then the message will be saved to that file. The filename can be relative (location relative to the folder with the used INFINITY.JS executable file) or an absolute path.
 
 
-Return type: `string`
+Return type: `string` or `void`
 
 Example:
 
 ```typescript
 let messageText = myClient.retrieve(1);
-myClient.retrieve(msgNum, fileName);
+myClient.retrieve(1, 'message.eml');
 ```
 
 ---
 
 ### size() {: #infinity.pop3.client.size_function .doc-function}
 
-Returns the size of the specified message in bytes.
+Returns the size of the specified message in bytes, or the total size of all messages in the mailbox if no message number is specified. Returns `-1` if the size cannot be determined.
 
 Signature:
 ```typescript
@@ -374,7 +372,7 @@ size( msgNum?: number ): number
 Parameters:
 
 - msgNum: `number`, optional
-  >The number of the message to examine.
+  >The number of the message to examine. If unspecified, the total size of the mailbox is returned.
 
 
 Return type: `number`
@@ -382,18 +380,20 @@ Return type: `number`
 Example:
 
 ```typescript
-myClient.size();
+let messageSize = myClient.size(1);
+let mailboxSize = myClient.size();
 ```
 
 ---
 
 ### top() {: #infinity.pop3.client.top_function .doc-function}
 
-Retrieves the headers of the specified message.
+Retrieves the headers and optionally the first lines of the body of the specified message (POP3 `TOP` command). Without a filename the result is returned as a string, otherwise it is written to the file and nothing is returned.
 
 Signature:
 ```typescript
-top( msgNum: number, maxLines?: number, fileName?: string ): string
+top( msgNum: number, maxLines?: number ): string
+top( msgNum: number, maxLines: number, filename: string, encoding?: infinity.encoding, append?: boolean, writeBom?: boolean ): void
 ```
 
 Parameters:
@@ -401,40 +401,50 @@ Parameters:
 - msgNum: `number`
   >The number of the message to retrieve.
 
-- maxLines: `number`
-  >The number of content lines of the message to retrieve (in addition to the message headers).
+- maxLines: `number`, optional
+  >The number of body lines of the message to retrieve (in addition to the message headers). Default: `0` (headers only).
 
-- fileName: `string`, optional
-  >If a filename is specified, then the message headers will be saved to that file. The filename can be relative (location relative to the folder with the used INFINITY.JS executable file) or an absolute path.
+- filename: `string`, optional
+  >If a filename is specified, then the result will be saved to that file. The filename can be relative (location relative to the folder with the used INFINITY.JS executable file) or an absolute path.
+
+- encoding: [`infinity.encoding`](infinity.encoding.md#infinity.encoding_enum), optional
+  >The encoding of the file. Default: `infinity.encoding.utf8`.
+
+- append: `boolean`, optional
+  >`true` to append to an existing file instead of overwriting it. Default: `false`.
+
+- writeBom: `boolean`, optional
+  >`true` to write a byte order mark to the file. Default: `false`.
 
 
-Return type: `string`
+Return type: `string` or `void`
 
 Example:
 
 ```typescript
-myClient.top(msgNum);
-myClient.top(msgNum, fileName);
+let headers = myClient.top(1);
+myClient.top(1, 10, 'top.txt');
 ```
 
 ---
 
 ### uidl() {: #infinity.pop3.client.uidl_function .doc-function}
 
-Returns a [`infinity.pop3.uidlArray`](#infinity.pop3.uidlArray_interface) with unique numbers for each new message, or for the specified message.
+Returns a [`infinity.pop3.uidlArray`](#infinity.pop3.uidlArray_interface) with the message number and unique id of each message on the server (POP3 `UIDL` command). If a message number is specified, a single `{msgNum, id}` object for that message is returned instead of an array; an error is thrown if the message does not exist.
 
 Signature:
 ```typescript
-uidl( msgNum?: number ): infinity.pop3.uidlArray
+uidl(): infinity.pop3.uidlArray
+uidl( msgNum: number ): {msgNum: number, id: string}
 ```
 
 Parameters:
 
 - msgNum: `number`, optional
-  >The number of the message.
+  >The number of the message. If unspecified, the ids of all messages are returned.
 
 
-Return type: [`infinity.pop3.uidlArray`](#infinity.pop3.uidlArray_interface)
+Return type: [`infinity.pop3.uidlArray`](#infinity.pop3.uidlArray_interface) or `{msgNum: number, id: string}`
 
 Example:
 
@@ -469,15 +479,17 @@ let uidlList = myClient.uidl();
 
 </div>
 
-To run a POP3 server using `infinity.pop3.server` you need to set script filenames in the server's `onConnect`, `onLogin`, etc. properties. These script filenames have to be relative to your main script and these scripts will be called when the POP3 server receives the corresponding POP3 command from a client.
+To run a POP3 server using `infinity.pop3.server` you need to set script filenames in the server's `onConnect`, `onLogin`, etc. properties. These script filenames have to be relative to the script that created the server (usually your main script; before 3.11 only files below the folder of the main script were found) and these scripts will be called when the POP3 server receives the corresponding POP3 command from a client. The script files are checked when [`start()`](#infinity.pop3.server.start_function) is called; an error is thrown if one of them does not exist.
 
 Within these scripts, you can access the [`infinity.pop3.session`](#infinity.pop3.session_namespace) object, which will be filled with the parameters of the client's POP3 command. You will also use this POP3 session object to pass back your reply to the client. You can find the specifics per command in the documentation of each `on...` property.
+
+The commands `STAT`, `LIST`, `UIDL` and `RSET` are answered by the server itself, based on the message items provided by the `onLogin` handler. Clients address messages by their message number, which is the position of the item in the `items` array (starting with `1`).
 
 Example:
 
 ```typescript
 infinity.loadModule('infinity.pop3');
-let myServer = new infinity.pop3.server(...);
+let myServer = new infinity.pop3.server(true, false, 995);
 myServer.onLogin = 'pop3/login.js';
 myServer.onTop = 'pop3/top.js';
 myServer.onRetrieve = 'pop3/retrieve.js';
@@ -502,6 +514,7 @@ Within that script, you can access the `infinity.pop3.session` object, which wil
 - `id`: POP3 session id
 - `ip`: IP address of the connecting POP3 client
 - `port`: port of the POP3 client connection
+- `data`: custom session data (see [`data`](#infinity.pop3.session.data_property))
 - `disconnect`: this is a function that you can call to disconnect the connection.
 
 These properties will remain valid throughout the POP3 session, so you can access these in the other POP3 command handlers, as well. The only exception is the `id` property, which will become invalid in the `onDisconnect` handler.
@@ -516,7 +529,7 @@ Script filename (relative to the main script) that will handle POP3 delete reque
 Within that script, you can access the `infinity.pop3.session` object, which will contain the same properties described in the [`onConnect`](#infinity.pop3.server.onConnect_property) handler, plus the following:
 
 - `item`: an object containing information about the message to be deleted, with the following properties:
-  - `deleted`: `false`, set this to `true` to mark the item as deleted and thus signal success to the delete request. Note that the delete request should not directly delete the message, but rather mark it for deletion (as specified in the POP3 protocol). The message will remain marked as deleted throughout the POP3 session (unless the client resets the delete flag) and you need to handle the `onQuit` request later to actually delete all the messages marked for deletion (as specified in the POP3 protocol).
+  - `deleted`: the current deletion mark of the message (normally `false`). Set this to `true` to mark the item as deleted and thus signal success to the delete request; if it is `false` after the script ran, the client gets an error reply. Note that the delete request should not directly delete the message, but rather mark it for deletion (as specified in the POP3 protocol). The message will remain marked as deleted throughout the POP3 session (unless the client resets the delete flag) and you need to handle the `onQuit` request later to actually delete all the messages marked for deletion (as specified in the POP3 protocol).
   - `id`: the message's id
   - `size`: the messages size (in bytes)
   - `uid`: the message's uid
@@ -551,14 +564,14 @@ Within that script, you can access the `infinity.pop3.session` object, which wil
 
 - `username`: the username for authentication
 - `password`: the password for authentication
-- `authenticated`: set this to `true` if the credentials are valid and to `false` to signal invalid credentials
-- `items`: an array that you need to fill with information about the messages available:
-  - `deleted`: `true` if the message is marked as deleted, `false` otherwise
-  - `id`: the message's id
+- `authenticated`: `false`, set this to `true` if the credentials are valid
+- `items`: an empty array that you need to fill with information about the messages available:
+  - `deleted`: `true` if the message is marked as deleted, `false` otherwise (optional, default `false`)
+  - `id`: the message's id (a number)
   - `size`: the messages size (in bytes)
-  - `uid`: the message's uid
+  - `uid`: the message's unique id, as reported to the client by the `UIDL` command (optional, default: the MD5 hash of `id`)
 
-The `username` and `password` properties will remain valid throughout the rest of the POP3 session, in addition to the properties described in the `onConnect` command handler. You should validate these credentials and set the `authenticated` property accordingly. If authentication is successful, you will also need to fill the `items` array and provide information about all the messages that can be retrieved. You can use arbitrary values for the `id` and `uid` properties - the POP3 client will use these values when sending commands to your server, so you will get these values in POP3 session data in the other command handlers.
+The `username` and `password` properties will remain valid throughout the rest of the POP3 session, in addition to the properties described in the `onConnect` command handler. You should validate these credentials and set the `authenticated` property accordingly. If `authenticated` is not `true` after the script ran (or no `onLogin` handler is set), the login is refused. If authentication is successful, you will also need to fill the `items` array and provide information about all the messages that can be retrieved. You can use arbitrary values for the `id` property - the POP3 client addresses messages by their position in the `items` array, and you will get the corresponding item (including its `id`) in the `infinity.pop3.session.item` object of the other command handlers.
 
 
 ---
@@ -589,12 +602,12 @@ Script filename (relative to the main script) that will handle POP3 retrieve req
 Within that script, you can access the `infinity.pop3.session` object, which will contain the same properties described in the [`onConnect`](#infinity.pop3.server.onConnect_property) handler, plus the following:
 
 - `item`: an object containing information about the message to be retrieved, with the following properties:
-  - `deleted`: will be `true` or `false`, depending on whether the message has been marked for deletion
+  - `deleted`: `false` (requests for messages marked for deletion are refused before the script is called)
   - `id`: the message's id
   - `size`: the messages size (in bytes)
   - `uid`: the message's uid
-  - `lines`: set this property to the number of lines the message has
-  - `msg`: set this to the message data (as a string)
+  - `lines`: `0` (not used for retrieve requests)
+  - `msg`: an empty string, set this to the message data (as a string)
 
 The message data (the `infinity.pop3.session.item.msg` property) should be a message according to the RFC822 standard. You can use [`infinity.mail`](infinity.mail.md) to conveniently create RFC822 messages.
 
@@ -609,15 +622,15 @@ Script filename (relative to the main script) that will handle POP3 top requests
 Within that script, you can access the `infinity.pop3.session` object, which will contain the same properties described in the [`onConnect`](#infinity.pop3.server.onConnect_property) handler, plus the following:
 
 - `item`: an object containing information about the message to be retrieved, with the following properties:
-  - `deleted`: will be `true` or `false`, depending on whether the message has been marked for deletion
+  - `deleted`: `false` (requests for messages marked for deletion are refused before the script is called)
   - `id`: the message's id
   - `size`: the messages size (in bytes)
   - `uid`: the message's uid
-  - `lines`: the number of lines of the message that you should be returning (in addition to the message headers)
-  - `msg`: set this to the message data (as a string)
+  - `lines`: the number of lines of the message body that you should be returning (in addition to the message headers)
+  - `msg`: an empty string, set this to the message data (as a string)
 
 The message data (the `infinity.pop3.session.item.msg` property) should be a message according to the RFC822 standard. You can use [`infinity.mail`](infinity.mail.md) to conveniently create RFC822 messages.
-In contrast to the retrieve command handled in `onRetrieve`, the top command asks the server to return only the message headers and a specified number of lines from the top of the message (hence the name of the command). Make sure to return only the message headers plus the top `infinity.pop3.session.lines` lines of the message content in the `infinity.pop3.session.msg` session property.
+In contrast to the retrieve command handled in `onRetrieve`, the top command asks the server to return only the message headers and a specified number of lines from the top of the message (hence the name of the command). Make sure to return only the message headers plus the top `infinity.pop3.session.item.lines` lines of the message content in the `infinity.pop3.session.item.msg` property.
 
 
 ---
@@ -638,29 +651,29 @@ constructor( ssl?: boolean, verifyCertificate?: boolean, port?: number, maxConne
 Parameters:
 
 - ssl: `boolean`, optional
-  >`true` to accept encrypted connections (using TLS/SSL), `false` to only accept unencrypted connections (not recommended).
+  >`true` to accept encrypted connections (using TLS/SSL), `false` to only accept unencrypted connections (not recommended). Default: `false`. With `ssl`, the server initially uses the certificate files `infinity.crt`, `infinity.key` and `infinity.root.crt` from the `resources` folder next to the folder of the INFINITY.JS executable (if they exist); use [`setCertificate()`](#infinity.pop3.server.setCertificate_function) to use your own certificate.
 
 - verifyCertificate: `boolean`, optional
-  >`true` to validate the SSL certificate, `false` to ignore certificate problems (e.g. when using self-signed certificates).
+  >`true` to request and verify a client certificate (against the root certificate); connections from clients without a valid certificate are refused. Only effective if a root certificate file exists. Default: `false`.
 
 - port: `number`, optional
-  >The port on which to listen for POP3 client connections. If this is set to `995`, then the server will use implicit SSL, otherwise it will accept unencrypted connections and handle STARTTLS requests by the client to switch to an encrypted connection automatically.
+  >The port on which to listen for POP3 client connections. Default: `995` if `ssl` is `true`, otherwise `110`. With `ssl`, port `995` uses implicit SSL; on any other port the server accepts unencrypted connections and handles STLS requests by the client to switch to an encrypted connection.
 
 
 - maxConnections: `number`, optional
-  >Maximum number of simultaneous connections.
+  >Maximum number of simultaneous connections. Default: `0` (unlimited).
 
 
 - poolSize: `number`, optional
-  >Pool size. The server will maintain a pool of connections that will be reused for better performance.
+  >Size of the thread pool. If greater than `0`, the server keeps a pool of threads that are reused for new connections; otherwise a new thread is created for each connection. Default: `0`.
 
 
-- minProtocol: `infinity.pop3.server.protocol`, optional
-  >Minimal encryption protocol accepted. You can use this to refuse client connections that are using old (possibly obsolete) encryption protocols.
+- minProtocol: [`infinity.pop3.server.protocol`](#infinity.pop3.server.protocol_enum), optional
+  >Minimal encryption protocol accepted. You can use this to refuse client connections that are using old (possibly obsolete) encryption protocols. Default: SSL 3.
 
 
-- maxProtocol: `infinity.pop3.server.protocol`, optional
-  >Maximum encryption protocl accepted.
+- maxProtocol: [`infinity.pop3.server.protocol`](#infinity.pop3.server.protocol_enum), optional
+  >Maximum encryption protocol accepted. Default: `tls1_3`.
 
 
 
@@ -669,17 +682,18 @@ Example:
 ```typescript
 infinity.loadModule('infinity.pop3');
 let myServer = new infinity.pop3.server();
+let mySslServer = new infinity.pop3.server(true, false, 995, 0, 0, infinity.pop3.server.protocol.tls1_2);
 ```
 
 ---
 
 ### setCertificate() {: #infinity.pop3.server.setCertificate_function .doc-function}
 
-Sets the SSL certificate for the current server instance using the corresponding files provided in the function parameters.
+Sets the SSL certificate for the current server instance using the corresponding files provided in the function parameters. Throws an error if the server was created without `ssl`. Files that do not exist are ignored.
 
 Signature:
 ```typescript
-setCertificate(certFile: string, keyFile: string, rootCertFile?: string, verify?: boolean): void;
+setCertificate( certFile: string, keyFile: string, rootCertFile?: string, verify?: boolean ): void
 ```
 
 Parameters:
@@ -688,13 +702,13 @@ Parameters:
   >The path to the certificate file to be used.
 
 - keyFile: `string`
-  >The path to the the key file to be used.
+  >The path to the key file to be used.
 
 - rootCertFile: `string`, optional
-  >The path to the the root certificate file to be used.
+  >The path to the root certificate file to be used.
 
 - verify: `boolean`, optional
-  >Whether to verify the validity of the certificate.
+  >`true` to request and verify client certificates against the root certificate (only effective if `rootCertFile` is given). Default: `false`.
 
 
 Example:
@@ -833,8 +847,8 @@ let encryptMode = infinity.pop3.client.encryptMode.sslTls;
 
 Values:
 
-- tls1_0: `2`
-  >TLS 1 encrypted connection.
+- tls1: `2`
+  >TLS 1.0 encrypted connection.
 
 - tls1_1: `3`
   >TLS 1.1 encrypted connection.
@@ -848,7 +862,7 @@ Values:
 Example:
 
 ```typescript
-infinity.loadModule('infinity.pop3.server');
+infinity.loadModule('infinity.pop3');
 let protocol = infinity.pop3.server.protocol.tls1_2;
 ```
 
@@ -865,6 +879,7 @@ let protocol = infinity.pop3.server.protocol.tls1_2;
 <div class="doc-toc-heading">Properties:</div>
 
 - [authenticated](#infinity.pop3.session.authenticated_property)
+- [data](#infinity.pop3.session.data_property)
 - [item](#infinity.pop3.session.item_property)
 - [items](#infinity.pop3.session.items_property)
 - [id](#infinity.pop3.session.id_property)
@@ -891,7 +906,15 @@ The `infinity.pop3.session` object will be available in the command handler scri
 
 Type: `boolean`
 
-In the `onLogin` command handler, you need to set this property to `true` or `false` depending on whether the provided credentials (`username` and `password`) are valid.
+Only available in the `onLogin` command handler. You need to set this property to `true` or `false` depending on whether the provided credentials (`username` and `password`) are valid.
+
+---
+
+### data {: #infinity.pop3.session.data_property}
+
+Type: `any`
+
+Custom data that you can keep for the session. The value is stored as JSON, so it must be JSON-serializable. Changes made in the `onLogin`, `onRetrieve`, `onTop` and `onDelete` handlers are kept and are available in all later handlers of the same session; changes made in `onConnect`, `onDisconnect` and `onQuit` are discarded. Initially `undefined`.
 
 ---
 
@@ -899,7 +922,7 @@ In the `onLogin` command handler, you need to set this property to `true` or `fa
 
 Type: `{id: number, uid: string, size: number, deleted: boolean, msg: string, lines: number}`
 
-This property will be partly filled for command handlers dealing with a specific message item. The properties of this object are:
+This property will be filled in the `onRetrieve`, `onTop` and `onDelete` command handlers, which deal with a specific message item (`msg` and `lines` only in `onRetrieve` and `onTop`). The properties of this object are:
 
 - `id`: the message id
 - `uid`: the message uid
@@ -914,7 +937,7 @@ This property will be partly filled for command handlers dealing with a specific
 
 Type: `infinity.pop3.itemArray`
 
-This is the current list of messages available in this POP3 session.
+This is the current list of messages available in this POP3 session. In the `onLogin` handler it is empty and needs to be filled; in the `onConnect`, `onDisconnect` and `onQuit` handlers it contains the items provided at login, including their current `deleted` marks.
 
 ---
 
@@ -964,7 +987,7 @@ The username used to authenticate the POP3 session.
 
 ### disconnect() {: #infinity.pop3.session.disconnect_function .doc-function}
 
-Disconnnects the current POP3 connection.
+Disconnects the current POP3 connection.
 
 Signature:
 ```typescript

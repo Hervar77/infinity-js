@@ -226,7 +226,9 @@ Gets or sets the number of elements that the current list can contain before res
 
 Type: `boolean`
 
-Specifies whether the current list is sorted or not.
+Specifies whether the current list is sorted or not. While `sorted` is `true`, [add()](#infinity.list.add_function) inserts new elements at their sorted position and [indexOf()](#infinity.list.indexOf_function) uses a binary search.
+
+Setting `sorted` to `true` does not sort the list, it only marks it as sorted; call [sort()](#infinity.list.sort_function) for an unsorted list instead. The flag is set to `true` by [sort()](#infinity.list.sort_function) and by [assign()](#infinity.list.assign_function) with the operators `and` and `or`, and is reset to `false` by [insert()](#infinity.list.insert_function), [put()](#infinity.list.put_function), [exchange()](#infinity.list.exchange_function), [move()](#infinity.list.move_function) and [assign()](#infinity.list.assign_function) with the operator `copy`.
 
 ---
 
@@ -254,7 +256,7 @@ constructor( type?: infinity.list.type )
 Parameters:
 
 - type: [`infinity.list.type`](#infinity.list.type_enum), optional
-  >The type of list to create.
+  >The type of list to create. Default is `infinity.list.type.generic`.
 
 
 Example:
@@ -268,7 +270,7 @@ let myList  = new infinity.list(infinity.list.type.generic);
 
 ### add() {: #infinity.list.add_function .doc-function}
 
-Adds the given data to the end of the current list.
+Adds the given data to the end of the current list and returns its position. If the list is [sorted](#infinity.list.sorted_property), the data is inserted at its sorted position instead.
 
 Signature:
 ```typescript
@@ -278,7 +280,7 @@ add( value: any ): number
 Parameters:
 
 - value: `any`
-  >The data to add.
+  >The data to add. For lists of type `number` the value is converted to a number, for lists of type `string` to a string.
 
 
 Return type: `number`
@@ -289,7 +291,7 @@ Example:
 myList.add(1);
 console.debug(myList.toArray());
 //[1]
-list.add([3, 4, 5, {prop1: 1, prop2: [1,2,'Somedata']}]);
+myList.add([3, 4, 5, {prop1: 1, prop2: [1,2,'Somedata']}]);
 console.debug(myList.toArray());
 //[1,[3,4,5,{"prop1":1,"prop2":[1,2,"Somedata"]}]]
 
@@ -299,7 +301,7 @@ console.debug(myList.toArray());
 
 ### assign() {: #infinity.list.assign_function .doc-function}
 
-Assigns data from another specified list to the current list.
+Assigns data from another specified list to the current list. Both lists must be of the same [type](#infinity.list.type_enum), otherwise an error is thrown. The operators `and`, `or` and `not` sort both lists (including the source list) before combining them.
 
 Signature:
 ```typescript
@@ -311,8 +313,8 @@ Parameters:
 - src: `infinity.list`
   >The list to assign data from.
 
-- mode: `infinity.list.operator`, optional
-  >The assignment mode.
+- mode: [`infinity.list.operator`](#infinity.list.operator_enum), optional
+  >The assignment mode. Default is `infinity.list.operator.copy`.
 
 
 Example:
@@ -349,7 +351,7 @@ myList.clear();
 
 ### contains() {: #infinity.list.contains_function .doc-function}
 
-Reports, whether the current list contains the specified data.
+Reports, whether the current list contains the specified data. In generic lists, values are compared by their JSON representation.
 
 Signature:
 ```typescript
@@ -376,7 +378,7 @@ if(myList.contains(3)){
 
 ### exchange() {: #infinity.list.exchange_function .doc-function}
 
-Exchanges the position of the specified elements inside the current list.
+Exchanges the position of the specified elements inside the current list. Throws an error if an index is out of range.
 
 Signature:
 ```typescript
@@ -402,7 +404,7 @@ myList.exchange(3, 5);
 
 ### first() {: #infinity.list.first_function .doc-function}
 
-Returns the value of the first element in the current list.
+Returns the value of the first element in the current list, or `undefined` if the list is empty.
 
 Signature:
 ```typescript
@@ -421,7 +423,7 @@ let firstData = myList.first();
 
 ### free() {: #infinity.list.free_function .doc-function}
 
-Frees the memory previously occupied by of the list object instance.
+Frees the memory previously occupied by the list object instance. The object must not be used afterwards.
 
 Signature:
 ```typescript
@@ -438,7 +440,7 @@ myList.free();
 
 ### fromArray() {: #infinity.list.fromArray_function .doc-function}
 
-Builds a list out of the given array.
+Replaces the contents of the current list with the elements of the given array. If the list is [sorted](#infinity.list.sorted_property), the elements are inserted at their sorted positions. Throws an error if the parameter is not an array.
 
 Signature:
 ```typescript
@@ -489,7 +491,7 @@ let data = myList.get(4);
 
 ### indexOf() {: #infinity.list.indexOf_function .doc-function}
 
-Returns the position of the element containing the specified data inside the current list.
+Returns the position of the element containing the specified data inside the current list, or `-1` if the data is not found. In generic lists, values are compared by their JSON representation.
 
 Signature:
 ```typescript
@@ -514,7 +516,7 @@ let indexOfDataString = myList.indexOf('data');
 
 ### insert() {: #infinity.list.insert_function .doc-function}
 
-Inserts the data at the specified position, putting the previous data and everything that follows after the specified position
+Inserts the data at the specified position, moving the previous element at that position and all following elements one position back.
 
 Signature:
 ```typescript
@@ -540,7 +542,7 @@ myList.insert(3, 'inserted');
 
 ### last() {: #infinity.list.last_function .doc-function}
 
-Returns the value of the last element inside the current list.
+Returns the value of the last element inside the current list, or `undefined` if the list is empty.
 
 Signature:
 ```typescript
@@ -634,7 +636,7 @@ myList.remove(3);
 
 ### sort() {: #infinity.list.sort_function .doc-function}
 
-Sorts the current list.
+Sorts the current list in ascending order and sets [sorted](#infinity.list.sorted_property) to `true`. Lists of type `string` are sorted case-sensitively, generic lists are sorted by the JSON representation of their elements.
 
 Signature:
 ```typescript
@@ -655,7 +657,7 @@ console.debug(myList.toArray());
 
 ### toArray() {: #infinity.list.toArray_function .doc-function}
 
-Returns an array built of the data inside the current list.
+Returns an array built of the data inside the current list: the elements from `index` to `index + count - 1`. Throws an error if this range exceeds the list.
 
 Signature:
 ```typescript
@@ -665,10 +667,10 @@ toArray( index?: number, count?: number ): Array<any>
 Parameters:
 
 - index: `number`, optional
-  >The position inside the list to start at.
+  >The position inside the list to start at. Default is `0`.
 
 - count: `number`, optional
-  >The amount of elements to built from.
+  >The number of elements to return. Default is all elements from `index` to the end of the list.
 
 
 Return type: `Array<any>`
@@ -718,13 +720,13 @@ Values:
   >The receiving list will be completely overwritten by the assigned list.
 
 - and: `1`
-  >Only elements with identical data between the lists will be kept inside the receiving list.
+  >Only elements with identical data between the lists will be kept inside the receiving list (intersection).
 
 - or: `2`
-  >The receiving list will be combined with the assigned list.
+  >The receiving list will be combined with the assigned list; elements already present in the receiving list are not added again (union).
 
 - not: `3`
-  >The receiving list receives only elements containing data that isn't present in it yet.
+  >Elements that are also present in the assigned list are removed from the receiving list (difference).
 
 Example:
 

@@ -8,7 +8,7 @@ number of changes in that release and is never reset.
 ## [Unreleased]
 
 ## [3.15.305] – 2026-12-02
-- JavaScript engine: `unescape()` with surrogate pairs (`%uD83D%uDE00`) returns a string that is equal (`===`) to the same emoji written in the source or as `😀`
+- JavaScript engine: `unescape()` with surrogate pairs (`%uD83D%uDE00`) returns a string that is equal (`===`) to the same emoji written in the source or as `\ud83d\ude00`
 - Strings with characters outside the Basic Multilingual Plane (e.g. emojis) that the engine stores as 4-byte UTF-8 are converted correctly when they are passed to native functions
 
 ## [3.14.303] – 2026-12-02

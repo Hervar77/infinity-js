@@ -84,7 +84,7 @@ process.
    linux-x64/infinity -console ../hello/main.js
    ```
 
-More complete programs are in the [`examples`](bin/examples) folder of the release.
+More complete programs are in the `examples` folder of the release archive.
 
 ## Built-in modules
 
@@ -97,8 +97,11 @@ modules and extensions of your build.
 | Mail | `smtp` (server and client), `pop3` (server and client), `imap4` (client), `mail` (MIME messages), `mimeType` |
 | Data | `database` (SQLite, MySQL/MariaDB, PostgreSQL, SQL Server, Oracle, InterBase/Firebird, ODBC and more), `noSql` (in-memory store with queries), `fts` (full-text search), `vectordb` (vector search), `list`, `iniFile`, `xml` |
 | Documents | `pdf` (render, text, merge), `image` (convert, resize, rotate) |
-| Concurrency | `thread`, `memory` (shared between threads), `event`, `lock`, `scheduler` (cron-like tasks), `process` |
-| System | `fileSystem`, `stream`, `zip`, `zlib`, `encoding`, `crypto` (SHA, AES-256, RSA, bcrypt, random), `regEx`, `service` |
+| Concurrency | `thread`, `memory` (shared between threads), `scheduler` (cron-like tasks), `process` |
+| System | `fileSystem`, `stream`, `zip`, `zlib`, `encoding`, `date`, `crypto` (SHA, AES-256, RSA, bcrypt, random), `regEx`, `service` |
+
+Always available without `loadModule`: `infinity.event` (event queue between threads), `infinity.lock`,
+`infinity.include`, `infinity.sleep`, `infinity.terminated` and the `infinity.current` information.
 
 Scripts are ECMAScript 5. Write modern code in TypeScript and compile it with `"target": "es5"`.
 
@@ -134,7 +137,7 @@ infinity [options] [scriptfile]
 | `-interactive` | Interactive mode with standard output |
 | `-listModules` | List all available runtime modules and extensions |
 | `-debug` | Start with the remote debug server |
-| `-port <n>` | Debugger TCP port (default 9090) |
+| `-port <n>` | Debugger TCP port (default 9090, value as separate argument: `-port 9091`) |
 | `-paused` | Start the debugger paused |
 | `-disableScriptCache` | Reload modified script files from disk |
 | `-disableOpcodeCache` | Disable bytecode caching |
@@ -171,27 +174,34 @@ LimitNOFILE=49152
 WantedBy=multi-user.target
 ```
 
-**Windows** – use `infinity.service.exe` with `infinity.service.ini` and install it as a Windows service
-(`infinity.service.exe /install`, remove with `/uninstall`, run as administrator).
+**Windows** – use `infinity.service.exe` and install it as a Windows service (`infinity.service.exe /install`,
+remove with `/uninstall`, run as administrator). The service always starts `../app/js/main.js` relative to the
+`win-x64` folder, so put your application into an `app` folder next to it. Copy `infinity.service.default.ini` to
+`infinity.service.ini` to set the service name, display name, start type and dependencies, plus the log file and
+MIME type settings.
 
 Check `infinity.terminated` in your main loop so the service stops cleanly.
 
 ## Debugging with Visual Studio Code
 
-Install the extension from `tools/vscode/infinity-*.vsix` (*Extensions → … → Install from VSIX*), start your program
-with `-debug` and attach from VS Code. Breakpoints, stepping, call stack and variables are supported. Details:
-[infinity-js.de](https://infinity-js.de/).
+Install the extension from `tools/vscode/infinity-*.vsix` in the release (*Extensions → … → Install from VSIX*).
+VS Code can launch your program in the debugger directly (`F5`) or attach to a runtime started with `-debug`.
+Breakpoints in JavaScript and TypeScript (source maps), stepping, call stack, threads, variables and break on
+exceptions are supported. Source code, options and releases:
+[infinity-vscode-extension](https://github.com/Hervar77/infinity-vscode-extension).
+
+The debug port has no authentication – use `-debug` only for development and never expose the port publicly.
 
 ## Native extensions
 
-Extensions are shared libraries placed in the `extensions` folder. Templates for C and Delphi are in
-[`extensions`](extensions), including the `libmujs` headers.
+Extensions are shared libraries placed in the `extensions` folder next to the executable. Templates for C and Delphi,
+including the `libmujs` headers, are in the `extensions` folder of the release archive.
 
 ## Platforms
 
 | Platform | Status |
 |---|---|
-| Windows x64 | Supported (requires the [Visual C++ Redistributable](redist), included) |
+| Windows x64 | Supported (requires the Visual C++ Redistributable, included in the release under `redist`) |
 | Linux x64 | Supported (glibc based distributions, e.g. Debian, Ubuntu) |
 
 ## License

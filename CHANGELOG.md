@@ -7,6 +7,16 @@ number of changes in that release and is never reset.
 
 ## [Unreleased]
 
+## [3.13.302] – 2026-12-02
+- JavaScript engine (MuJS): comparisons with `NaN` are false (`NaN === 1` was true on Windows), `String(NaN)` is `"NaN"` and `Math.max(NaN, 1)` is `NaN`
+- JavaScript engine: `Date` UTC values (`toISOString()`, `getUTCHours()`, `Date.UTC`, local date parts) are no longer one hour off on Windows
+- JavaScript engine: an exception thrown in `try` is no longer replaced by the value of a function call in its `finally` block (e.g. `try { … } finally { db.free(); }` on script level reported `undefined`)
+- JavaScript engine: `length`, `s[i]`, `charAt` and `charCodeAt` no longer copy the whole string on every access – loops over long texts, especially with umlauts or emojis, are several hundred times faster; `indexOf`/`lastIndexOf` return correct positions after emojis
+- JavaScript engine, built-in regular expressions: texts larger than 64 KB, correct `index` after umlauts, `^` with the `m` flag, `replace(/^/gm, …)` no longer doubles the last character; **Changed:** expressions with exponential backtracking (`(a+)+`, nested `{n,m}`) throw `regexec failed` after a fraction of a second instead of hanging (use `infinity.regEx` for such patterns and for greedy repetitions over more than about 1000 characters)
+- JavaScript engine: `escape()` and `unescape()` are available
+- JavaScript engine: a regular expression literal directly after `for(…)`, `if(…)` or `while(…)` (as in minified code) is parsed correctly, and the `;` after `do … while(…)` may be omitted
+- Native extension templates: `libmujs.h` and `libmujs.pas` match the engine of this release (`js_Debug` parameter order, `js_setlimit`, `js_isbooleanobject`, `js_isdateobject`, …)
+
 ## [3.12.294] – 2026-12-02
 - HTTP static file and SPA handlers (Windows): a request with `If-Modified-Since` equal to the file's `Last-Modified` now gets `304 Not Modified` (the file time was compared with milliseconds, so the file always counted as newer); Linux already behaved like this
 - Examples `fts`, `database1` and `date` work again: `fts` uses the current `add`/`find` parameters and the documented query syntax, `database1` uses an SQLite database in the temp folder instead of a local MySQL server, `date` uses the `infinity.date` functions (there is no `infinity.date` class)

@@ -11,7 +11,7 @@ event-loop runtimes, it gives you real operating-system threads, memory shared b
 HTTP, mail, databases, PDF, images, full-text and vector search – all in a single executable without a package
 manager.
 
-📖 **Documentation:** [infinity-js.de](https://infinity-js.de/) ·
+📖 **Documentation:** [hervar77.github.io/infinity-js](https://hervar77.github.io/infinity-js/) ·
 ⬇️ **Download:** [latest release](https://github.com/Hervar77/infinity-js/releases/latest) ·
 💬 **Questions:** [Discussions](https://github.com/Hervar77/infinity-js/discussions)
 

@@ -1,8 +1,7 @@
 # Third-Party Notices
 
 INFINITY.JS includes or links the following third-party components. Each component is licensed by its respective
-owners under the license given below. The full license texts are available from the linked project pages and are
-included in the `licenses` folder of the release.
+owners under the license given below. The full license texts are available from the linked project pages.
 
 | Component | Used for | License | Delivered as |
 |---|---|---|---|

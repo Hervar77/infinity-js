@@ -7,6 +7,9 @@ number of changes in that release and is never reset.
 
 ## [Unreleased]
 
+## [3.14.303] – 2026-12-02
+- JavaScript engine: `Array.prototype.sort` is stable (elements that compare equal keep their order, e.g. results with the same relevance) and puts `undefined` values and holes at the end; before, equal elements could be reordered
+
 ## [3.13.302] – 2026-12-02
 - JavaScript engine (MuJS): comparisons with `NaN` are false (`NaN === 1` was true on Windows), `String(NaN)` is `"NaN"` and `Math.max(NaN, 1)` is `NaN`
 - JavaScript engine: `Date` UTC values (`toISOString()`, `getUTCHours()`, `Date.UTC`, local date parts) are no longer one hour off on Windows

@@ -6,6 +6,8 @@ Versioning: `3.<release>.<changes>` – every release increases the middle numbe
 number of changes in that release and is never reset.
 
 ## [Unreleased]
+
+## [3.18.310] – 2026-12-03
 - `THIRD-PARTY-NOTICES.md` lists the compiled-in commercial components WINSOFT PDFium Component Suite and sgcWebSockets; `pdfium.dll` is delivered for Windows only
 
 ## [3.17.309] – 2026-12-03

@@ -7,6 +7,9 @@ number of changes in that release and is never reset.
 
 ## [Unreleased]
 
+## [3.19.311] – 2026-12-03
+- New self-signed test certificate `resources/infinity.crt` with key `resources/infinity.key` for `localhost`, `127.0.0.1` and `::1` (issuer and subject `INFINITY.JS Test Cert`, valid until 2036); the old certificate used the OpenSSL default organization and `infinity.li` without subject alternative names
+
 ## [3.18.310] – 2026-12-03
 - `THIRD-PARTY-NOTICES.md` lists the compiled-in commercial components WINSOFT PDFium Component Suite and sgcWebSockets; `pdfium.dll` is delivered for Windows only
 

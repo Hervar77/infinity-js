@@ -1,7 +1,9 @@
 # Third-Party Notices
 
 INFINITY.JS includes or links the following third-party components. Each component is licensed by its respective
-owners under the license given below. The full license texts are available from the linked project pages.
+owners under the license given below. The full license texts of the open source components are included in the
+`licenses` folder of the release archive (`MuJS-ISC.txt`, `OpenSSL-Apache-2.0.txt`, `PDFium-BSD-3-Clause.txt`,
+`FreeImage-FIPL-1.0.txt`, `Indy-BSD.txt`, `TaurusTLS-BSD.txt`).
 
 | Component | Used for | License | Delivered as |
 |---|---|---|---|

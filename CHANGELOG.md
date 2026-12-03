@@ -7,6 +7,11 @@ number of changes in that release and is never reset.
 
 ## [Unreleased]
 
+## [3.17.309] – 2026-12-03
+- Release archive: new folder `licenses` with the full license texts of MuJS, OpenSSL, PDFium, FreeImage, Indy and TaurusTLS (`THIRD-PARTY-NOTICES.md` refers to it)
+- Examples `http1`, `http2`, `http3`, `scgi` and `service`: the web page uses plain browser JavaScript (`fetch`) instead of jQuery 3.2.1 and no longer includes `sgcWebSockets.js` (its WebSocket connection to port 8081 had no server)
+- Examples `nosql` and `database2`: sample mail addresses use `example.com`
+
 ## [3.16.306] – 2026-12-02
 - JavaScript engine: a regular expression literal directly after a closing block brace (e.g. `try { … } catch (e) {}/x/.test(s)`, as in minified code) is parsed correctly instead of failing with a syntax error; `/` after an object literal in an expression is still a division
 

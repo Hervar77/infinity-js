@@ -15,8 +15,8 @@ manager.
 ⬇️ **Download:** [latest release](https://github.com/Hervar77/infinity-js/releases/latest) ·
 💬 **Questions:** [Discussions](https://github.com/Hervar77/infinity-js/discussions)
 
-> This repository contains the **binary releases**, examples and type definitions. The engine source code is not
-> public at this time. The binaries are free to use – privately and commercially – under the MIT license. See
+> This repository contains the documentation and the release notes. The **release archive** contains the binaries,
+> examples and type definitions. The engine source code is not public at this time. The binaries are free to use – privately and commercially – under the MIT license. See
 > [SOURCE-PROMISE.md](SOURCE-PROMISE.md) for our binding commitment to publish the source code.
 
 ---
@@ -209,13 +209,17 @@ including the `libmujs` headers, are in the `extensions` folder of the release a
 - The INFINITY.JS **binaries**, examples and type definitions are licensed under the [MIT License](LICENSE). You may
   use, copy and redistribute them free of charge, including in commercial products and hosted services.
 - INFINITY.JS ships with third-party components under their own licenses, see
-  [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+  [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Their full license texts are in the `licenses` folder of the
+  release archive.
 - The engine source code is not published yet. [SOURCE-PROMISE.md](SOURCE-PROMISE.md) describes when it will be
   released under the MIT License.
 
 ## Security
 
 Please report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
+
+The certificate and key in `resources` of the release archive (`infinity.crt`, `infinity.key`) are self-signed and
+publicly known. Use them only for tests and the examples; for any real server use your own certificate.
 
 ## Credits
 

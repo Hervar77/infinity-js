@@ -6,6 +6,7 @@ Versioning: `3.<release>.<changes>` – every release increases the middle numbe
 number of changes in that release and is never reset.
 
 ## [Unreleased]
+- `THIRD-PARTY-NOTICES.md` lists the compiled-in commercial components WINSOFT PDFium Component Suite and sgcWebSockets; `pdfium.dll` is delivered for Windows only
 
 ## [3.17.309] – 2026-12-03
 - Release archive: new folder `licenses` with the full license texts of MuJS, OpenSSL, PDFium, FreeImage, Indy and TaurusTLS (`THIRD-PARTY-NOTICES.md` refers to it)

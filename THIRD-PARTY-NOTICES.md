@@ -9,15 +9,17 @@ owners under the license given below. The full license texts of the open source 
 |---|---|---|---|
 | [MuJS](https://mujs.com/) | JavaScript engine (ECMAScript 5) | ISC License | `libmujs.dll` / `libmujs.so` |
 | [OpenSSL](https://www.openssl.org/) 3.5 | TLS, cryptography | Apache License 2.0 | `libcrypto`, `libssl`, `openssl.exe` / `openssl` |
-| [PDFium](https://pdfium.googlesource.com/pdfium/) | PDF rendering and text extraction | BSD 3-Clause License (parts Apache License 2.0) | `pdfium.dll` / built in |
+| [PDFium](https://pdfium.googlesource.com/pdfium/) | PDF rendering and text extraction | BSD 3-Clause License (parts Apache License 2.0) | `pdfium.dll` (Windows) |
+| [WINSOFT PDFium Component Suite](https://www.winsoft.sk/pdfium.htm) | Delphi binding for PDFium, build of `pdfium.dll` | Commercial license, royalty-free redistribution in applications | built in (Windows), `pdfium.dll` |
 | [FreeImage](https://freeimage.sourceforge.io/) | Image formats | FreeImage Public License 1.0 (chosen from FIPL / GPL dual license) | `freeimage.dll` / `libfreeimage.so.3` |
 | [Indy (Internet Direct)](https://www.indyproject.org/) | Networking | Indy Modified BSD License | built in |
 | [TaurusTLS](https://github.com/TaurusTLS-Developers/TaurusTLS) | OpenSSL binding for Indy | Modified BSD License (chosen from BSD / MPL 1.1 dual license) | built in |
+| [sgcWebSockets](https://www.esegece.com/websockets) | HTTP/2 server | Commercial license, royalty-free redistribution of compiled applications | built in |
 | [Devart UniDAC](https://www.devart.com/unidac/) | Database access | Commercial license, royalty-free redistribution of compiled applications | built in |
 | Embarcadero Delphi RTL | Runtime library | Embarcadero license, redistributable as part of compiled applications | built in |
 | [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) | Windows runtime libraries | Microsoft Software License Terms | `redist/vc_redist.x64.exe` |
 
-Compiled-in commercial components (UniDAC, Delphi RTL) do not require any license from you to use or redistribute the
+Compiled-in commercial components (WINSOFT PDFium Component Suite, sgcWebSockets, UniDAC, Delphi RTL) do not require any license from you to use or redistribute the
 INFINITY.JS binaries.
 
 ## Notes

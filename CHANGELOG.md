@@ -7,6 +7,12 @@ number of changes in that release and is never reset.
 
 ## [Unreleased]
 
+## [3.20.315] – 2026-12-04
+- Windows: scripts in parallel threads (HTTP requests, threads, templates) no longer block each other: the JavaScript engine allocates from the process heap instead of the Delphi memory manager (in a benchmark, 8 threads handled about 6 times more requests than before instead of fewer than one thread); on Linux it uses the C library's malloc directly (a few percent faster)
+- Runtime errors with a call stack no longer leak memory (the stack dump of the engine was not freed)
+- IMAP4, POP3 and SMTP clients: new `authMode.xoauth2` logs in with an OAuth 2.0 access token in `password` (SASL XOAUTH2, required by Microsoft 365 / Exchange Online / Outlook.com and Google); only XOAUTH2 is used, and a rejected token raises an exception with the server's answer
+- `infinity.mail`: text parts with transfer encoding `7bit` (the default of a new part, and common in received mails) were saved as garbage in multipart mails (files and SMTP); they are saved correctly now
+
 ## [3.19.311] – 2026-12-03
 - New self-signed test certificate `resources/infinity.crt` with key `resources/infinity.key` for `localhost`, `127.0.0.1` and `::1` (issuer and subject `INFINITY.JS Test Cert`, valid until 2036); the old certificate used the OpenSSL default organization and `infinity.li` without subject alternative names
 

@@ -668,6 +668,10 @@ Values:
 - sasl: `2`
   >Authenticate using SASL (Simple Authentication and Security Layer). The mechanisms CRAM-SHA1, CRAM-MD5, PLAIN and LOGIN are offered in this order; the first one the server supports is used (since 3.12; before, SASL login always failed).
 
+
+- xoauth2: `3`
+  >Authenticate with an OAuth 2.0 access token (SASL mechanism XOAUTH2), as required by Microsoft 365 / Exchange Online / Outlook.com and Google (Gmail, Google Workspace). Set [`username`](#infinity.smtp.client.username_property) to the mailbox address and [`password`](#infinity.smtp.client.password_property) to the access token; getting and renewing the token (OAuth authorization code flow) is up to the script. Only XOAUTH2 is used, there is no fallback to other mechanisms. If the server rejects the token, the exception contains the server's answer (e.g. `Invalid credentials`), so the script can renew the token and connect again. As with the other modes, the SMTP client logs in when the first mail is sent or when [`authenticate()`](#infinity.smtp.client.authenticate_function) is called, not in `connect()`. Since 3.20.
+
 Example:
 
 ```typescript

@@ -7,6 +7,9 @@ number of changes in that release and is never reset.
 
 ## [Unreleased]
 
+## [3.21.316] – 2026-12-04
+- Linux: clients with `verifyServerCertificate = true` (http, imap4, pop3, smtp) find the CA certificates of the system; the shipped OpenSSL looked in the folder of its own build machine, so every verified connection failed unless `SSL_CERT_FILE` was set. Without `SSL_CERT_FILE`/`SSL_CERT_DIR` the runtime now uses the bundle of the distribution (`/etc/ssl/certs/ca-certificates.crt` on Debian/Ubuntu, also the RHEL, Fedora, SUSE and Alpine locations, else `/etc/ssl/certs`); the package `ca-certificates` must be installed
+
 ## [3.20.315] – 2026-12-04
 - Windows: scripts in parallel threads (HTTP requests, threads, templates) no longer block each other: the JavaScript engine allocates from the process heap instead of the Delphi memory manager (in a benchmark, 8 threads handled about 6 times more requests than before instead of fewer than one thread); on Linux it uses the C library's malloc directly (a few percent faster)
 - Runtime errors with a call stack no longer leak memory (the stack dump of the engine was not freed)

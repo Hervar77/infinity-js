@@ -7,6 +7,10 @@ number of changes in that release and is never reset.
 
 ## [Unreleased]
 
+## [3.24.326] – 2026-12-05
+- `registerService` with `{ reuse: true }`: a method that throws a value without `message` (e.g. `throw {code: 401}` or `throw ''`) now discards its runtime like any other error; such runtimes stayed in the pool and kept their state. The response is unchanged
+- `unregisterService` while a JSON-RPC or REST call of the service is still running: the call finishes normally; the service and its methods were freed while the call still used them
+
 ## [3.23.324] – 2026-12-05
 - `infinity.regEx.matchList`, `replace` and `extractList` with `\K` in a lookaround (e.g. `(?=a\K)`): a match that ends before its start no longer finds itself forever until the memory is full; the search continues one character behind it, like after an empty match
 - `infinity.zip.stream`: reading more than is left (e.g. `copyFrom` with a count larger than the size) no longer loops forever at the end of the last file; it raises a read error

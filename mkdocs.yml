@@ -12,7 +12,7 @@ site_description: >-
   that supports multi-threading and native extensions.
 
 # Copyright
-copyright: Copyright &copy; 2018 - 2026 by Tobias Frie
+copyright: Copyright &copy; 2018 - 2027 by Tobias Frie
 
 # Configuration
 theme:

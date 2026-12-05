@@ -7,6 +7,14 @@ number of changes in that release and is never reset.
 
 ## [Unreleased]
 
+## [3.23.324] – 2026-12-05
+- `infinity.regEx.matchList`, `replace` and `extractList` with `\K` in a lookaround (e.g. `(?=a\K)`): a match that ends before its start no longer finds itself forever until the memory is full; the search continues one character behind it, like after an empty match
+- `infinity.zip.stream`: reading more than is left (e.g. `copyFrom` with a count larger than the size) no longer loops forever at the end of the last file; it raises a read error
+- `infinity.xml.parse` without `strict`: a comment, CDATA section or end tag that is not closed (`<r><!-- x`, `<r><![CDATA[x`, `<r></r`) no longer loops forever until the memory is full; it extends to the end of the text
+- `infinity.xml`: very deeply nested documents no longer end the process: `parse` handles them up to the limit of the script engine (an error that can be caught), `stringify` raises the stack overflow error (`EStackOverflow`, text in the language of the system) for objects nested 2794 levels or deeper (or cyclic objects) before the stack runs out, also on Linux
+- `infinity.template`: errors in templates included with `@include` no longer leak memory; on Linux the process ended with "Runtime error 231" after 16 such errors
+- `infinity.http.server`, `infinity.http2.server`, `infinity.scgi.server`, `infinity.pop3.server` and `infinity.smtp.server`: calling a method of one server class with an object of another class raises "Missing … server user data" instead of an access violation
+
 ## [3.22.318] – 2026-12-05
 - `registerService` of `infinity.http.server`, `infinity.http2.server` and `infinity.scgi.server`: new optional parameter `{ reuse: true, maxRequests: 1000 }` keeps the runtimes of a service in a pool and reuses them for the following JSON-RPC and REST requests instead of running the service file with all its modules and includes for every request (two to three times as many requests per second for a service with many includes). The top level of the service file then runs once per runtime; see "Reusing runtimes" in the documentation of `infinity.http.server`. Without the option nothing changes; with a disabled script cache (`-disableScriptCache`, `-interactive`, `-debug`) the option has no effect
 - Windows: `infinity.process.start` with `waitFor` returns UTF-8 output of programs (node, git, ...) correctly also when it contains characters such as `€`; such output was decoded with the OEM code page and came back garbled

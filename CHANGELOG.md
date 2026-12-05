@@ -7,6 +7,9 @@ number of changes in that release and is never reset.
 
 ## [Unreleased]
 
+## [3.25.327] – 2026-12-05
+- `infinity.database`: a SELECT from a table no longer reads the table's column metadata from the server as well (MySQL/MariaDB opened a second connection and queried `INFORMATION_SCHEMA.COLUMNS` on every SELECT; about 6 times faster). Applies to MySQL, PostgreSQL, SQLite, InterBase/Firebird, Oracle, ODBC, DB2 and DBF
+
 ## [3.24.326] – 2026-12-05
 - `registerService` with `{ reuse: true }`: a method that throws a value without `message` (e.g. `throw {code: 401}` or `throw ''`) now discards its runtime like any other error; such runtimes stayed in the pool and kept their state. The response is unchanged
 - `unregisterService` while a JSON-RPC or REST call of the service is still running: the call finishes normally; the service and its methods were freed while the call still used them

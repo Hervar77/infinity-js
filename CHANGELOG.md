@@ -7,6 +7,10 @@ number of changes in that release and is never reset.
 
 ## [Unreleased]
 
+## [3.22.318] – 2026-12-05
+- `registerService` of `infinity.http.server`, `infinity.http2.server` and `infinity.scgi.server`: new optional parameter `{ reuse: true, maxRequests: 1000 }` keeps the runtimes of a service in a pool and reuses them for the following JSON-RPC and REST requests instead of running the service file with all its modules and includes for every request (two to three times as many requests per second for a service with many includes). The top level of the service file then runs once per runtime; see "Reusing runtimes" in the documentation of `infinity.http.server`. Without the option nothing changes; with a disabled script cache (`-disableScriptCache`, `-interactive`, `-debug`) the option has no effect
+- Windows: `infinity.process.start` with `waitFor` returns UTF-8 output of programs (node, git, ...) correctly also when it contains characters such as `€`; such output was decoded with the OEM code page and came back garbled
+
 ## [3.21.316] – 2026-12-04
 - Linux: clients with `verifyServerCertificate = true` (http, imap4, pop3, smtp) find the CA certificates of the system; the shipped OpenSSL looked in the folder of its own build machine, so every verified connection failed unless `SSL_CERT_FILE` was set. Without `SSL_CERT_FILE`/`SSL_CERT_DIR` the runtime now uses the bundle of the distribution (`/etc/ssl/certs/ca-certificates.crt` on Debian/Ubuntu, also the RHEL, Fedora, SUSE and Alpine locations, else `/etc/ssl/certs`); the package `ca-certificates` must be installed
 

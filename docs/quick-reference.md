@@ -108,7 +108,7 @@ while (!infinity.terminated) {
 infinity.terminate();
 infinity.terminate(1);
 
-// Runtime version, e.g. "3.21.316"
+// Runtime version, e.g. "3.22.318"
 console.info('Version: ' + infinity.version);
 
 // Garbage collection

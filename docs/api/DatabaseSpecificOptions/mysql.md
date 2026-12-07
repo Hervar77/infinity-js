@@ -7,6 +7,9 @@ Though UniDAC is components that provide unified interface to work with differen
 
 Below you will find the description of allowed options grouped by components.
 
+!!! warning "LOAD DATA LOCAL INFILE"
+    The MySQL client of INFINITY.JS always answers a server request for a local file (`LOAD DATA LOCAL INFILE`); there is no option to switch this off on the client side. A rogue or compromised server could request any file the runtime can read. Set `local_infile=OFF` on production MySQL/MariaDB servers unless you need the feature, and never connect to untrusted database servers.
+
 ## TUniConnection
 
 |Option name|Description|

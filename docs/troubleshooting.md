@@ -30,7 +30,7 @@ Before diving into specific issues, run through this quick checklist:
    # Check for missing DLLs
    dumpbin /dependents infinity.exe
    ```
-   Solution: Install the Visual C++ Redistributable (`redist/vc_redist.x64.exe` in the release archive). Make sure that the DLLs shipped in `win-x64` (e.g. `libmujs.dll`, OpenSSL 3 `libcrypto-3-x64.dll` and `libssl-3-x64.dll`, `pdfium.dll`, `freeimage.dll`) are next to `infinity.exe`. If OpenSSL cannot be loaded, the runtime stops at startup with `Failed to load OpenSSL 3 (libcrypto, libssl) from <folder>`; on Linux `libcrypto.so.3` and `libssl.so.3` must be next to `infinity`.
+   Solution: Install the Visual C++ Redistributable (`redist/vc_redist.x64.exe` in the release archive). Make sure that the DLLs shipped in `win-x64` (e.g. `libmujs.dll`, OpenSSL 3 `libcrypto-3-x64.dll` and `libssl-3-x64.dll`, `pdfium.dll`, `freeimage.dll`) are next to `infinity.exe`. If OpenSSL cannot be loaded, the runtime stops at startup with `Failed to load OpenSSL 3 (libcrypto, libssl) from <folder>`; on Linux `libcrypto.so.3` and `libssl.so.3` must be next to `infinity` (for `infinity.pdf` also `libpdfium.so`).
 
 2. **Permission denied (Linux):**
    ```bash
@@ -957,7 +957,7 @@ If you've found a bug:
 
 **Example Issue Template:**
 ```
-**INFINITY.JS Version:** 3.25.327
+**INFINITY.JS Version:** 3.26.393
 **OS:** Windows 11 Pro (x64) / Ubuntu 24.04 (x64)
 **Issue:** Server crashes on large POST requests
 

@@ -2,7 +2,7 @@
 
 Provides functionality for creating and formatting PDF (Portable Document Format) files. Supports pixel-perfect embedding of images, aligning text, drawing Bezier curves. Lets you rotate pages as well as render them to image files.
 
-Module: `infinity.pdf` (available under Windows only)
+Module: `infinity.pdf` (Windows and Linux; requires the PDFium library next to the executable)
 
 Colors are specified as RGBA numbers in the format `0xRRGGBBAA`, e.g. `0x000000FF` for opaque black or `0xFF000080` for semi-transparent red.
 
@@ -327,7 +327,7 @@ Gets the PDF version of the document (`'1.0'` to `'1.7'`, or `'unknown'`).
 
 ### constructor() {: #infinity.pdf.constructor_function .doc-function}
 
-Lets you create an INFINITY.JS pdf file object instance containing a new, empty document. Doesn't accept parameters. Throws an error if the PDFium library (`pdfium.dll`) cannot be loaded or lacks required functions (before version 3.11 this ended the script).
+Lets you create an INFINITY.JS pdf file object instance containing a new, empty document. Doesn't accept parameters. Throws an error if the PDFium library (`pdfium.dll` on Windows, `libpdfium.so` on Linux) cannot be loaded or lacks required functions (before version 3.11 this ended the script).
 
 Signature:
 ```typescript

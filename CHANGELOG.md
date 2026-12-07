@@ -7,6 +7,74 @@ number of changes in that release and is never reset.
 
 ## [Unreleased]
 
+## [3.26.393] – 2026-12-07
+- The shipped PDFium library is the standard build of pdfium-binaries (chromium/8193) for Windows (`pdfium.dll`) and Linux (`libpdfium.so`) instead of the WINSOFT build of `pdfium.dll`; rendered pages can differ slightly in anti-aliasing, and PDF 2.0 documents are saved as PDF 2.0
+- `infinity.pdf` is available on Linux x64 too (requires `libpdfium.so` next to the `infinity` executable; without it `new infinity.pdf()` throws a catchable error, as on Windows without `pdfium.dll`)
+- `pdf.renderPage` with a width or height of 0 or less throws "Cannot render page, invalid width or height" instead of an access violation; a size too large for the bitmap throws "Cannot create bitmap" (was an unrelated text such as "File not found or could not be opened")
+- `infinity.pdf` errors report the failed operation (e.g. "Cannot create bitmap", "Cannot set text"); on Windows they could show an unrelated text taken from the last system error. Text and image objects of a failed `addText`/`addImage` are freed instead of leaked
+- `pdf.addText` with an empty text (or one starting with a NUL character) adds nothing; it threw "External exception 80000003" from inside PDFium
+- `pdf.version` returns "2.0" for PDF 2.0 documents (was "unknown")
+- `infinity.pdf` can be used by several threads at the same time (PDFium calls are serialized); concurrent use failed with access violations or "External exception 80000003"
+- Windows: clients with `verifyServerCertificate = true` (`http.client`, `imap4`, `pop3`, `smtp`) also accept server certificates whose root Windows trusts but has not downloaded yet (automatic root update), e.g. the D-TRUST roots of `fints1.atruvia.de`; the chain sent by the server is then verified by Windows incl. the host name, all other certificate errors fail as before
+- The IVF index of the vector database stays valid when `flush` compacts the data file or `open` rebuilds it after a crash; before, IVF searches read wrong vectors or failed with an access violation. When a namespace is opened, an `ivf.idx` that does not match the data file is repaired.
+- Damaged vector database index files (`vectors.idx`/`deleted.idx` with a wrong count, `ivf.idx` of other dimensions or with impossible sizes) are rebuilt or retrained instead of allocating huge amounts of memory.
+- If the data file of a vector database namespace cannot be opened or created, `open` fails and the namespace stays closed; before, it stayed half-open and later calls failed with access violations.
+- Write errors on vector database files (e.g. disk full) now raise an EWriteError instead of being ignored.
+- `infinity.imap4`: `count()` after `expunge()` no longer counts the removed messages (the message count kept its old value)
+- `infinity.imap4`: `retrieve`/`retrievePeek` work when the server sends an unsolicited FETCH (e.g. a flag update) before the message; such a message failed and the next command had to resynchronize. A command following a refused one (NO/BAD, e.g. the STATUS of `selectMailbox`) no longer loses its answer
+- `infinity.pop3.server`: RETR and TOP answer "-ERR" when the `onRetrieve`/`onTop` handler fails or is not set; the server answered "+OK" without data and the client waited forever
+- `infinity.pop3.server`: the whole PASS argument is the password (RFC 1939); passwords with spaces were cut after the first word
+- `infinity.pop3.server`: message lines are sent in UTF-8; non-ASCII characters were sent as "?"
+- `infinity.pop3.server` and `infinity.smtp.server`: a client that drops the connection is no longer logged as "server exception: Socket Error # 10053/10054"
+- `infinity.smtp`: `sendFile` and `sendStream` delete the temporary attachment files of the parsed mail; they were left in the temp folder
+- `infinity.imap4`, `infinity.pop3`, `infinity.smtp`: calling a client method with a client of another type raises "Missing client user data" instead of an access violation or acting on the wrong object
+- `infinity.pop3`: a read timeout while receiving `retrieve`, `top`, `list()` or `uidl()` raises "Read timed out." and closes the connection; the client kept waiting forever
+- `image.loadFromStream()` now applies its `flag` argument (e.g. `jpeg_greyscale`, `jpeg_exifrotate`, `fif_load_nopixels`); it was ignored before
+- `image.getChannel()` and `image.getThumbnail()` return false and leave the destination unchanged when nothing could be extracted; before they returned true if the destination already held an image
+- `getData()`, `setData()`, `fill()`, `adaptiveThreshold()`, `deskew()` and `thumbnail()` on an image loaded with `fif_load_nopixels` throw "The image has no pixel data" instead of an access violation
+- `image.adaptiveThreshold()` throws "Invalid window size for adaptiveThreshold" for negative window sizes, and `adaptiveThreshold()`/`deskew()` throw "… needs an image with at least 8 bits per pixel" for images below 8 bits per pixel, instead of reading and writing outside the pixel buffer
+- `image.deskew()` with large maximum angles no longer writes outside its internal buffer (crashes or heap corruption before); on Linux the background colour of rotated 24/32-bit images now matches Windows
+- `image.thumbnail()` no longer truncates memory addresses to 32 bits (it could crash on Linux and with large heaps); results are unchanged
+- `image.copySubImage()` and `image.splitChannels()` free the previous image of the destination(s) instead of leaking it
+- `image.getMetaData()` is now safe when called from several threads at the same time (tag values could be mixed up between threads)
+- `infinity.http2.server`: HTTP/2 streams are released after their response. A client could only send 256 requests over one connection before the server ended it with GOAWAY, and every request kept its headers and body in memory until the connection closed. The rest of a response is no longer sent after the client cancels the stream
+- `infinity.http2.server`: a POST whose headers are split into HEADERS and CONTINUATION frames is answered once, with its body. It was answered twice (first without body), or the connection was closed with GOAWAY when the request had a `content-length` header
+- `infinity.http2.server`: a stream error while reading frames (e.g. a WINDOW_UPDATE that overflows the flow control window) now closes the connection with RST_STREAM and GOAWAY. The connection used to stay open and misread all following frames
+- Full-text search: NOT queries (`-word`) keep each remaining document's own relevance (the order of the results was arbitrary)
+- Full-text search: documents removed shortly before an automatic clean-up merge, or while it was running, no longer reappear after the merge (sometimes with "Invalid data, two tokens on the same position")
+- Full-text search: documents with ID 2147483647 are no longer lost when other documents are removed, and searching them no longer causes an access violation
+- Full-text search: index parts are merged again after `close` and `open` of a namespace in the same process
+- Full-text search: `open` no longer fails with "Read buffer error" on an empty or incomplete change log (`FulltextIndex.log`); complete entries are replayed and the rest is ignored
+- Full-text search: duplicate entries in `stopwords.txt` no longer make every call of a namespace fail
+- Full-text search: the background merger can no longer miss a wake-up and leave too many index parts unmerged
+- Full-text search: namespace names that resolve to the fts folder itself or its parent (such as `.` and `..`) are rejected with a catchable error; before, `purge('..')` deleted every file in the folder above `fts/`
+- Full-text search: `add()` and `remove()` before `open()` no longer write a change log entry before failing with "Index parts are inactive"
+- Number texts (JSON documents, database document queries, ini `writeFloat`): very small values are no longer written as 0.0 and values above about 1e35 no longer as " 1.0E+004"; such values use JavaScript notation (e.g. 1e-20, 1e+40). All other values are written as before
+- Integral numbers of 2^63 and above are no longer turned into -9223372036854775808 in database parameters, JSON document queries and JSON texts
+- Number texts (JSON, ini `readFloat`, XML `convertNumbers`, REST parameters) are parsed correctly rounded (e.g. 9007199254740991 stays 9007199254740991); the accepted texts are unchanged
+- SQL Server with the default provider (OLE DB) works in threads (was "OLE DB error occurred. Code 800401F0h")
+- `infinity.database`: using the object after `free()` raises "Database is already freed" instead of an access violation
+- SQL Server (OLE DB mode): stream parameters are stored completely instead of as an empty value; streams over 8000 bytes into varchar/nvarchar columns now report the provider's error
+- SQL Server: the largest money value 922337203685477.5807 is no longer returned negative
+- SQLite: BINARY(n)/VARBINARY(n) values longer than n are read completely instead of raising an access violation
+- `infinity.http2` no longer uses the commercial sgcWebSockets library: HTTP/2, HPACK and WebSockets are INFINITY's own code; the JS API is unchanged
+- `infinity.http2`: HTTP/1.1 requests are answered by the `infinity.http` server (same headers, compression and keep-alive as `infinity.http`); `connection_count` of the status handler counts all connections
+- `infinity.http2`: limits against HTTP/2 abuse (header block size, CONTINUATION floods, HPACK decompression bombs, rapid reset, PRIORITY floods) and on WebSocket message and request body sizes
+- `infinity.http.server` (also HTTP/1.1 on the `infinity.http2.server` port): request bodies with `Transfer-Encoding: chunked` are supported (chunk extensions and trailer fields are ignored, the decoded body is limited by `maxContentLength`, invalid chunk syntax is answered with 400 and closes the connection). Before, the chunks were read as the next request, which a reverse proxy in front of the server could be tricked into (request smuggling)
+- `infinity.http.server`: requests with both `Transfer-Encoding` and `Content-Length`, with `Transfer-Encoding` in HTTP/1.0 or with an invalid (e.g. "abc", "0x10", negative) or conflicting `Content-Length` are answered with 400, a transfer coding other than `chunked` with 501; the connection is closed afterwards. Before, such requests were processed with a wrong or empty body
+- `infinity.http.server`: responses to HEAD requests contain only the headers (with the `Content-Length` of the GET response); the body was sent as well and corrupted the next response on a keep-alive connection
+- `infinity.http.server`: every response has a `Date` header (unless the handler sets its own `date`); before, only static files had one
+- `infinity.http.server`: `Expect: 100-continue` (HTTP/1.1) is answered with "100 Continue" before the request body is read; errors found before (e.g. 413) are sent instead and close the connection. Other expectations are answered with 417
+- `infinity.http.server`: an HTTP/1.1 request without `Host` header is answered with 400 Bad request (was 500)
+- `infinity.http2.server`: HTTP/2 responses and the WebSocket handshake send the same `Server` header as `infinity.http` ("INFINITY.JS/<version> (<platform>)"); it was "sgcWebSockets 2024.5.0"
+- `infinity.http.server`, `infinity.http2.server`, `infinity.scgi.server`: PATCH requests are handled as PATCH (`request.method` is "PATCH", JSON bodies are read like PUT, other bodies become an uploaded file, REST methods can be mapped with `rest: 'patch'`, CORS lists PATCH); they were treated as GET, so static and other GET handlers answered them and JSON bodies were refused with 405. Requests with an unknown method are answered with 501 Not Implemented, an invalid method (not a token) with 400, and the connection is closed; before, they were processed as GET
+- `infinity.http2.server`: the `Date` header of HTTP/2 responses with a date set by the handler (`response.date`, static files) is correct; it was shifted by the server's UTC offset
+- `infinity.http.server`, `infinity.http2.server`, `infinity.scgi.server`: a request body that cannot be read or stored completely (e.g. disk full in the temp folder, client closes the connection) aborts the request: a write error is answered with 500 "Cannot write request content to temporary file" (HTTP/1.1: the connection is closed; HTTP/2: only this stream, the connection stays open) and the temp file is deleted. Before, uploads and large bodies were silently truncated or emptied and the handler ran anyway
+- `infinity.http2.server`: 404 responses (unknown REST service or method, missing static file, no matching handler) reach HTTP/2 clients with the same status, body and content type as on HTTP/1.1; they carried a `Connection` header, which HTTP/2 forbids, so clients reset the stream with PROTOCOL_ERROR. `Upgrade` and `Proxy-Connection` headers set by a handler are no longer sent over HTTP/2 either
+- `infinity.http.server`, `infinity.http2.server`, `infinity.scgi.server`: CONNECT requests are answered with 501 "Not implemented, unknown request method" like other unsupported methods (HTTP/1.1 and SCGI close the connection, HTTP/2 ends the stream with RST_STREAM NO_ERROR after the answer); they were handled as GET, and an HTTP/2 CONNECT without `:scheme` and `:path` closed the whole connection with GOAWAY PROTOCOL_ERROR
+- `infinity.vectordb` on Windows: namespaces whose folder path exceeds the Windows path limit of 260 characters can be opened, filled and purged; `open` failed with "cannot create … vectors.dat". Shorter paths keep their folders unchanged
+- `infinity.vectordb`: namespace names that resolve to the `vectordb` folder itself or its parent (such as `.` and `..`) are rejected with "Invalid namespace name"; before, `..` stored its files in the folder above `vectordb/` and `purge('..')` deleted every file there
+
 ## [3.25.327] – 2026-12-05
 - `infinity.database`: a SELECT from a table no longer reads the table's column metadata from the server as well (MySQL/MariaDB opened a second connection and queried `INFORMATION_SCHEMA.COLUMNS` on every SELECT; about 6 times faster). Applies to MySQL, PostgreSQL, SQLite, InterBase/Firebird, Oracle, ODBC, DB2 and DBF
 

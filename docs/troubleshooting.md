@@ -957,7 +957,7 @@ If you've found a bug:
 
 **Example Issue Template:**
 ```
-**INFINITY.JS Version:** 3.27.394
+**INFINITY.JS Version:** 3.28.396
 **OS:** Windows 11 Pro (x64) / Ubuntu 24.04 (x64)
 **Issue:** Server crashes on large POST requests
 

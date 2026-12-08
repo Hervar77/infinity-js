@@ -7,6 +7,10 @@ number of changes in that release and is never reset.
 
 ## [Unreleased]
 
+## [3.28.396] – 2026-12-08
+- MuJS: numbers are converted to text correctly rounded (e.g. `String(0.1 + 0.2)` is `0.30000000000000004`, was `0.30000000000000007`) and number literals and `Number()`/`parseFloat` are read exactly (`5e-324` and `2.2250738585072014e-308` were 0, integers above 2^53 and values like `-2.5e-300` could be off in the last digit); also fixed in MuJS: buffer overflows in regular expressions, `Array.prototype.sort`, `Object.defineProperty` and `replace` with `/^/gm` (Linux: like before, `libmujs.so` needs a CPU with AVX2, x86-64-v3)
+- Debugger: variables are shown completely and correctly (valid data for strings with quotes or backslashes, exact numbers, complete arrays, errors with name and message, Date, RegExp and getter/setter values; deeply nested or cyclic objects no longer break the view; this includes the local variables of functions without closures, which lost digits of numbers, e.g. `123456789012345680000` shown as `123456789012345702000.0` or `0.30000000000000004` as `0.3`, and the name and message of errors), and `stopOnExceptions` also stops at runtime errors such as calling `undefined`; an exception no longer counts as a breakpoint or step event, so a breakpoint or step on a line that throws (also inside a native function such as `JSON.parse`) stops only once instead of a second time on the same line or in the native function (VS Code extension 1.1.16 shows the new value types)
+
 ## [3.27.394] – 2026-12-08
 - `infinity.imap4`: `retrieve`/`retrievePeek` write the message byte for byte as the server sends it. 8-bit text (e.g. `Content-Transfer-Encoding: 8bit` with UTF-8) was re-encoded as ISO-8859-1 with characters such as "€" lost as "?" (DKIM signatures broke), bare LF/CR line ends became CRLF, a missing final line break was added and binary parts were damaged. Without a file name the returned text is decoded as UTF-8 if the message is valid UTF-8, otherwise as Windows-1252; any 8-bit message threw an EEncodingError before
 

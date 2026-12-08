@@ -557,7 +557,7 @@ myClient.renameMailbox('Archive', 'Archive 2024');
 
 ### retrieve() {: #infinity.imap4.client.retrieve_function .doc-function}
 
-Retrieves a raw (undecoded) message from the currently selected mailbox and marks it as read (sets the `\Seen` flag). Without a filename the message is returned as a string, otherwise it is written to the file and nothing is returned. The message is returned as stored on the server (before 3.11 it was in SMTP transfer form: lines starting with `.` doubled and an additional final line `.`).
+Retrieves a raw (undecoded) message from the currently selected mailbox and marks it as read (sets the `\Seen` flag). Without a filename the message is returned as a string, otherwise it is written to the file and nothing is returned. The message is returned as stored on the server: the file gets exactly the bytes the server sent (before 3.27, 8-bit text such as UTF-8 with `Content-Transfer-Encoding: 8bit` was re-encoded as ISO-8859-1 and line breaks were changed to CRLF; before 3.11 the message was in SMTP transfer form: lines starting with `.` doubled and an additional final line `.`). The returned string is the message decoded as UTF-8 if it is valid UTF-8, otherwise as Windows-1252; it ends at the first NUL byte. Use a file for binary content or to keep the message byte for byte (e.g. for DKIM checks).
 
 Signature:
 ```typescript

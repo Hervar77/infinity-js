@@ -338,13 +338,13 @@ while (!infinity.threadTerminated) {
 
 Type: `string`
 
-Returns the version string of the INFINITY.JS runtime (major, minor and build number, e.g. `'3.26.393'`). This is useful for logging, diagnostics, and ensuring compatibility with specific runtime versions. Since 3.10.174.
+Returns the version string of the INFINITY.JS runtime (major, minor and build number, e.g. `'3.27.394'`). This is useful for logging, diagnostics, and ensuring compatibility with specific runtime versions. Since 3.10.174.
 
 Example:
 
 ```typescript
 console.info('INFINITY.JS Version: ' + infinity.version);
-// Output example: "INFINITY.JS Version: 3.26.393"
+// Output example: "INFINITY.JS Version: 3.27.394"
 ```
 
 **See Also:**

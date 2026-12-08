@@ -7,6 +7,9 @@ number of changes in that release and is never reset.
 
 ## [Unreleased]
 
+## [3.27.394] – 2026-12-08
+- `infinity.imap4`: `retrieve`/`retrievePeek` write the message byte for byte as the server sends it. 8-bit text (e.g. `Content-Transfer-Encoding: 8bit` with UTF-8) was re-encoded as ISO-8859-1 with characters such as "€" lost as "?" (DKIM signatures broke), bare LF/CR line ends became CRLF, a missing final line break was added and binary parts were damaged. Without a file name the returned text is decoded as UTF-8 if the message is valid UTF-8, otherwise as Windows-1252; any 8-bit message threw an EEncodingError before
+
 ## [3.26.393] – 2026-12-07
 - The shipped PDFium library is the standard build of pdfium-binaries (chromium/8193) for Windows (`pdfium.dll`) and Linux (`libpdfium.so`) instead of the WINSOFT build of `pdfium.dll`; rendered pages can differ slightly in anti-aliasing, and PDF 2.0 documents are saved as PDF 2.0
 - `infinity.pdf` is available on Linux x64 too (requires `libpdfium.so` next to the `infinity` executable; without it `new infinity.pdf()` throws a catchable error, as on Windows without `pdfium.dll`)

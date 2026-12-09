@@ -93,9 +93,9 @@ modules and extensions of your build.
 
 | Area | Modules |
 |---|---|
-| Web | `http` (server and client, static files, REST and JSON-RPC handlers, sessions), `http2`, `scgi`, `session`, `template`, `html` (parser) |
+| Web | `http` (server and client, static files, REST and JSON-RPC handlers, sessions), `http2`, `dav` (CalDAV/CardDAV client), `scgi`, `session`, `template`, `html` (parser) |
 | Mail | `smtp` (server and client), `pop3` (server and client), `imap4` (client), `mail` (MIME messages), `mimeType` |
-| Data | `database` (SQLite, MySQL/MariaDB, PostgreSQL, SQL Server, Oracle, InterBase/Firebird, ODBC and more), `noSql` (in-memory store with queries), `fts` (full-text search), `vectordb` (vector search), `list`, `iniFile`, `xml` |
+| Data | `database` (SQLite, MySQL/MariaDB, PostgreSQL, SQL Server, Oracle, InterBase/Firebird, ODBC and more), `noSql` (in-memory store with queries), `fts` (full-text search), `vectordb` (vector search), `list`, `iniFile`, `xml`, `ical` (iCalendar, recurring events), `vcard` |
 | Documents | `pdf` (render, text, draw), `image` (convert, resize, rotate) |
 | Concurrency | `thread`, `memory` (shared between threads), `scheduler` (cron-like tasks), `process` |
 | System | `fileSystem`, `stream`, `zip`, `zlib`, `encoding`, `date`, `crypto` (SHA, AES-256, RSA, bcrypt, random), `regEx`, `service` |

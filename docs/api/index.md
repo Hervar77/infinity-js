@@ -31,12 +31,14 @@ Some modules provide more than one namespace:
 | `infinity.crypto` | [crypto](infinity.crypto.md), [aes256](infinity.aes256.md), [bcrypt](infinity.bcrypt.md), [md5](infinity.md5.md), `sha1` (`hmac()` only), [sha256](infinity.sha256.md), [sha512](infinity.sha512.md), [rsa](infinity.rsa.md), [random](infinity.random.md) |
 | `infinity.database` | [database](infinity.database.md) |
 | `infinity.date` | [date](infinity.date.md) |
+| `infinity.dav` | [dav](infinity.dav.md) |
 | `infinity.encoding` | [base64](infinity.base64.md), [hex](infinity.hex.md), [url](infinity.url.md), [quotedPrintable](infinity.quotedPrintable.md) |
 | `infinity.fileSystem` | [file](infinity.file.md), [directory](infinity.directory.md), [fileName](infinity.fileName.md) |
 | `infinity.fts` | [fts](infinity.fts.md) |
 | `infinity.html` | [html](infinity.html.md) |
 | `infinity.http` | [http](infinity.http.md) |
 | `infinity.http2` | [http2](infinity.http2.md) |
+| `infinity.ical` | [ical](infinity.ical.md) |
 | `infinity.image` | [image](infinity.image.md) |
 | `infinity.imap4` | [imap4](infinity.imap4.md) |
 | `infinity.iniFile` | [iniFile](infinity.iniFile.md) |
@@ -57,6 +59,7 @@ Some modules provide more than one namespace:
 | `infinity.stream` | [stream](infinity.stream.md) |
 | `infinity.template` | [template](infinity.template.md) |
 | `infinity.thread` | [thread](infinity.thread.md) |
+| `infinity.vcard` | [vcard](infinity.vcard.md) |
 | `infinity.vectordb` | [vectordb](infinity.vectordb.md) |
 | `infinity.xml` | [xml](infinity.xml.md) |
 | `infinity.zip` | [zip](infinity.zip.md) |
@@ -97,6 +100,7 @@ Run `infinity -listModules` to list all modules of your runtime, including the n
 
 - **[infinity.http](infinity.http.md)** - HTTP/HTTPS client and server
 - **[infinity.http2](infinity.http2.md)** - HTTP/2 and WebSocket server
+- **[infinity.dav](infinity.dav.md)** - CalDAV/CardDAV client (iCloud, Google, Nextcloud, ...)
 - **[infinity.scgi](infinity.scgi.md)** - SCGI server for web server integration
 - **[infinity.smtp](infinity.smtp.md)** - SMTP email client and server
 - **[infinity.pop3](infinity.pop3.md)** - POP3 email client and server
@@ -114,6 +118,8 @@ Run `infinity -listModules` to list all modules of your runtime, including the n
 - **[infinity.zlib](infinity.zlib.md)** - ZLIB compression
 - **[infinity.xml](infinity.xml.md)** - XML parsing and generation
 - **[infinity.html](infinity.html.md)** - HTML parsing and conversion
+- **[infinity.ical](infinity.ical.md)** - iCalendar parsing and generation, events and recurrence expansion
+- **[infinity.vcard](infinity.vcard.md)** - vCard parsing and generation, contact view
 - **[infinity.template](infinity.template.md)** - Template engine
 - **[infinity.regEx](infinity.regEx.md)** - Regular expressions
 

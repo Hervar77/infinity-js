@@ -126,6 +126,7 @@ nav:
     - infinity.current: api/infinity.current.md
     - infinity.database: api/infinity.database.md
     - infinity.date: api/infinity.date.md
+    - infinity.dav: api/infinity.dav.md
     - infinity.directory: api/infinity.directory.md
     - infinity.encoding: api/infinity.encoding.md
     - infinity.event: api/infinity.event.md
@@ -137,6 +138,7 @@ nav:
     - infinity.html: api/infinity.html.md
     - infinity.http: api/infinity.http.md
     - infinity.http2: api/infinity.http2.md
+    - infinity.ical: api/infinity.ical.md
     - infinity.image: api/infinity.image.md
     - infinity.imap4: api/infinity.imap4.md
     - infinity.iniFile: api/infinity.iniFile.md
@@ -166,6 +168,7 @@ nav:
     - infinity.template: api/infinity.template.md
     - infinity.thread: api/infinity.thread.md
     - infinity.url: api/infinity.url.md
+    - infinity.vcard: api/infinity.vcard.md
     - infinity.vectordb: api/infinity.vectordb.md
     - infinity.xml: api/infinity.xml.md
     - infinity.zip: api/infinity.zip.md

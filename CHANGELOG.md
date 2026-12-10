@@ -7,6 +7,10 @@ number of changes in that release and is never reset.
 
 ## [Unreleased]
 
+## [3.30.401] – 2026-12-10
+- `infinity.mail`: further content parts such as `text/calendar; method=REQUEST` (calendar invitations, RFC 6047) are written as further parts of the `multipart/alternative` block after the text and HTML part, also with attachments and inline images; before they were dropped without error (a text part with a calendar part even gave an empty mail). A content without `charset` uses the `charset` parameter of its `contentType`
+- `infinity.mail`: further parameters of the `Content-Type` header of loaded parts (e.g. `method=REPLY; charset=utf-8`) are kept and written again when the mail is saved or sent (new optional property `contentTypeParams` of attachments and contents); before only the media type was kept
+
 ## [3.29.399] – 2026-12-09
 - New module `infinity.ical`: iCalendar (RFC 5545) `parse`/`stringify` as lossless raw structure (unknown and `X-` properties, parameter spelling and order are kept; round trip byte-identical for files folded at 75 octets), `events()` as convenient view (start/end as `Date` with time zones from VTIMEZONE or the IANA database incl. Windows zone names of Outlook/Exchange, all-day and floating times, DURATION, attendees, alarms), `expand()` for recurring events (RRULE completely, RDATE, EXDATE, overridden instances incl. `RANGE=THISANDFUTURE`, local time kept across daylight saving changes, at most 10,000 instances per call by default), `createEvent()` (with generated VTIMEZONE), `setProperty`/`addProperty`/`removeProperty`, `escape`/`unescape`
 - New module `infinity.vcard`: vCard 3.0/4.0 and 2.1 basics (quoted-printable, CHARSET, parameters without name) `parse`/`stringify` as lossless raw structure, `contact()` as convenient view (name parts, organization, e-mails/phones/addresses/URLs with types, preferred flag and Apple labels, birthday, note, photo as base64 or URL, categories, revision), `createContact()` for vCard 3.0 or 4.0, `setProperty`/`addProperty`/`removeProperty`, `escape`/`unescape`

@@ -284,7 +284,7 @@ Gets or sets the `Content-Transfer-Encoding` header for the current email accord
 
 Type: `string`
 
-Gets or sets the MIME `Content-Type` header for the current email (without parameters, e.g. `text/plain` or `multipart/mixed`). When the email is saved, the value is determined automatically from the [contents](#infinity.mail.contents_property) and [attachments](#infinity.mail.attachments_property), so a value you set is overwritten: `text/plain` or `text/html` for a single content without attachments, `multipart/alternative` for a text and an HTML content without attachments or with attachments that all have a `contentId`, `multipart/related` for a single HTML content with attachments that all have a `contentId`, otherwise (attachments without `contentId`, or no HTML content) `multipart/mixed`.
+Gets or sets the MIME `Content-Type` header for the current email (without parameters, e.g. `text/plain` or `multipart/mixed`). When the email is saved, the value is determined automatically from the [contents](#infinity.mail.contents_property) and [attachments](#infinity.mail.attachments_property), so a value you set is overwritten: `text/plain` or `text/html` for a single content without attachments, `multipart/alternative` for a text and an HTML content without attachments or with attachments that all have a `contentId`, `multipart/related` for a single HTML content with attachments that all have a `contentId`, otherwise (attachments without `contentId`, or no HTML content) `multipart/mixed`. With further contents (e.g. `text/calendar`) it is `multipart/alternative` without attachments or with attachments that all have a `contentId` and an HTML content, otherwise `multipart/mixed`.
 
 ---
 
@@ -295,7 +295,16 @@ Type: [`infinity.mail.contentArray`](#infinity.mail.contentArray_interface)
 Gets or sets the contents for the current email. The data must be passed and will be retrieved inside an [`infinity.mail.contentArray`](#infinity.mail.contentArray_interface). See the example on top of this page for more information.
 Note that this property is not a real array and it cannot be modified, so `myMail.contents.push()` will not work. You need to assign an array with content items to this property.
 
-To save an email, the contents may contain at most one `text/plain` and one `text/html` item; other combinations cause an error when saving. Content items of multipart emails must use the transfer encoding `bit7`, `bit8` or `quotedPrintable`.
+To save an email, the contents may contain at most one `text/plain` and one `text/html` item; other combinations cause an error when saving. Further items of other types (e.g. `text/calendar; method=REQUEST` for a calendar invitation according to RFC 6047) are written as further parts of the `multipart/alternative` block after the text and HTML content, in their order (before 3.30 they were dropped). Content items of multipart emails must use the transfer encoding `bit7`, `bit8` or `quotedPrintable`.
+
+```javascript
+// Invitation that Outlook shows with the accept / decline buttons
+myMail.contents = [
+  { contentType: 'text/plain', charset: 'utf-8', contentTransferEncoding: infinity.mail.transferEncoding.quotedPrintable, text: 'Invitation' },
+  { contentType: 'text/html', charset: 'utf-8', contentTransferEncoding: infinity.mail.transferEncoding.quotedPrintable, text: '<p>Invitation</p>' },
+  { contentType: 'text/calendar; method=REQUEST; charset=utf-8', contentTransferEncoding: infinity.mail.transferEncoding.quotedPrintable, text: ics }
+];
+```
 
 ---
 
@@ -681,7 +690,7 @@ myMail.saveToStream(stream);
 
 ## attachmentArray {: #infinity.mail.attachmentArray_interface .doc-interface}
 
-Extends: `Array<{name: string, size: number, contentType: string, contentTransferEncoding: infinity.mail.transferEncoding, contentId: string, contentDisposition: string, storedFilePath: string}>`
+Extends: `Array<{name: string, size: number, contentType: string, contentTypeParams?: string, contentTransferEncoding: infinity.mail.transferEncoding, contentId: string, contentDisposition: string, storedFilePath: string}>`
 
 An array containing objects with attachment data inside its properties. Note: this array can not be modified. You need to assign an array with attachment items, but you cannot call `push()` on the `attachments` property of an `infinity.mail` object.
 
@@ -691,7 +700,9 @@ An array containing objects with attachment data inside its properties. Note: th
 - #### size
   >Type: `number`. The size of the attachment in bytes (must not be negative). It is not used when the email is saved.
 - #### contentType
-  >Type: `string`. The MIME content type of the attachment (e.g. `image/png`).
+  >Type: `string`. The MIME content type of the attachment (e.g. `image/png`). For a loaded attachment it is the type without parameters; a value you assign may contain parameters (e.g. `text/calendar; method=REPLY; charset=utf-8`), they are written as they are.
+- #### contentTypeParams
+  >Type: `string` (optional). Further parameters of the `Content-Type` header of a loaded attachment, without `name` (e.g. `method=REPLY; charset=utf-8`); only present if there are any. They are written again when the email is saved or sent, so a loaded invitation reply keeps its `method` (before 3.30 they were lost). Parameters that are already in `contentType` are not written twice.
 - #### contentTransferEncoding
   >Type: `infinity.mail.transferEncoding`. The transfer encoding of the attachment in a loaded email. When the email is saved, attachments are always encoded with `base64`.
 - #### contentId
@@ -705,17 +716,19 @@ An array containing objects with attachment data inside its properties. Note: th
 
 ## contentArray {: #infinity.mail.contentArray_interface .doc-interface}
 
-Extends: `Array<{contentType: string, contentTransferEncoding: infinity.mail.transferEncoding, charset: string, text: string, items: infinity.mail.contentArray}>`
+Extends: `Array<{contentType: string, contentTypeParams?: string, contentTransferEncoding: infinity.mail.transferEncoding, charset: string, text: string, items: infinity.mail.contentArray}>`
 
 An array containing objects with content data inside its properties. Note: this array can not be modified. You need to assign an array with content items, but you cannot call `push()` on the `contents` property of an `infinity.mail` object.
 
 ### Properties:
 - #### contentType 
-  >Type: `string`. The MIME content type of the content (e.g. `text/plain` or `text/html`; empty for an item that only holds nested `items`).
+  >Type: `string`. The MIME content type of the content (e.g. `text/plain`, `text/html` or `text/calendar`; empty for an item that only holds nested `items`). For a loaded content it is the type without parameters; a value you assign may contain parameters (e.g. `text/calendar; method=REQUEST; charset=utf-8`), they are written as they are.
+- #### contentTypeParams
+  >Type: `string` (optional). Further parameters of the `Content-Type` header of a loaded content, without `charset` (e.g. `method=REQUEST`); only present if there are any. They are written again when the email is saved or sent. Parameters that are already in `contentType` are not written twice.
 - #### contentTransferEncoding
   >Type: `infinity.mail.transferEncoding`. The transfer encoding for the email body content.
 - #### charset
-  >Type: `string`. The character encoding identifier for the email body content.
+  >Type: `string`. The character encoding identifier for the email body content. If you assign a content without `charset`, the `charset` parameter of `contentType` is used (default `utf-8`).
 - #### text
   >Type: `string`. The email body content (decoded).
 - #### items

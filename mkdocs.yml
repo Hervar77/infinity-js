@@ -8,8 +8,9 @@ repo_url: https://github.com/Hervar77/infinity-js
 repo_name: Hervar77/infinity-js
 site_author: Tobias Frie
 site_description: >-
-  INFINITY.JS V3 engine documentation. INFINITY.JS is a javascript server runtime
-  that supports multi-threading and native extensions.
+  Documentation of INFINITY.JS, a persistent JavaScript server runtime for Windows and Linux with real
+  multi-threading, shared memory and built-in modules for HTTP/2, databases, full-text and vector search,
+  PDF, mail and CalDAV/CardDAV. API reference, guides and examples.
 
 # Copyright
 copyright: Copyright &copy; 2018 - 2027 by Tobias Frie

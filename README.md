@@ -5,6 +5,8 @@
 [![Latest release](https://img.shields.io/github/v/release/Hervar77/infinity-js?label=release)](https://github.com/Hervar77/infinity-js/releases/latest)
 [![License: MIT](https://img.shields.io/badge/binaries-MIT-blue)](LICENSE)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20x64%20%7C%20Linux%20x64-lightgrey)
+[![Documentation](https://img.shields.io/badge/docs-online-brightgreen)](https://hervar77.github.io/infinity-js/)
+[![TypeScript definitions](https://img.shields.io/badge/TypeScript-definitions%20included-3178c6)](https://hervar77.github.io/infinity-js/)
 
 INFINITY.JS runs your JavaScript (or TypeScript compiled to ES5) as a long-running server process. Unlike
 event-loop runtimes, it gives you real operating-system threads, memory shared between them, and native modules for
@@ -35,9 +37,13 @@ manager.
 - **Debuggable** – built-in remote debugger with a Visual Studio Code extension.
 - **Extensible** – write native extensions in C or Delphi.
 
+**Typical uses:** REST and JSON-RPC backends, business and intranet applications, mail processing (SMTP, POP3,
+IMAP, CalDAV/CardDAV), document services with PDF, images and full-text or vector search, and long-running
+scheduled jobs – on Windows servers and Linux alike.
+
 ## In production
 
-INFINITY.JS powers [speedDesk](https://github.com/Hervar77/speeddesk), a document and email management system with
+INFINITY.JS powers **speedDesk**, a document and email management system with
 OCR, full-text search, an AI assistant, IMAP import and a REST/JSON-RPC API – running on a single INFINITY.JS
 process.
 

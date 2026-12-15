@@ -21,7 +21,7 @@ Module: `infinity.process`
 
 Provides functionality for starting external programs and for checking, waiting for and killing running processes.
 
->Note: `exists()`, `kill()` and `waitFor()` are only implemented on Windows; on other platforms they always return `false`. On Linux, `start()` only works with `waitfor = true` (see [`start()`](#infinity.process.start_function)).
+>Note: `exists()`, `kill()` and `waitFor()` are only implemented on Windows; on other platforms they always return `false`. On Linux, `start()` runs the command line through the shell (see [`start()`](#infinity.process.start_function)).
 
 Example:
 
@@ -89,7 +89,7 @@ Gets the complete output of the started process, if `start()` has been called wi
 
 Type: `boolean`
 
-Indicates whether the process could be started and, if `waitfor = true`, has finished (on Windows `false` if the process was terminated because of the timeout or the termination of INFINITY.JS).
+Indicates whether the process could be started and, if `waitfor = true`, has finished (`false` if the process was terminated because of the timeout or the termination of INFINITY.JS; on Linux since 3.31).
 
 
 
@@ -189,7 +189,7 @@ Launches the specified executable file as a process with optionally provided par
 Platform differences:
 
 - Windows: a bare program name (e.g. `node`) is searched like the shell does it, see [`which()`](#infinity.process.which_function); `.cmd` and `.bat` files are run through `cmd.exe`. The working directory is the folder of `fileName` if it contains a path, otherwise the current directory. Output in UTF-8 is detected, other output is decoded with the OEM code page. If INFINITY.JS is being terminated while waiting, the process is killed.
-- Linux: the command line is executed by the shell (`popen`), so `PATH` is searched and shell syntax is possible. The process is only started if `waitfor` is `true`; with `waitfor = false` nothing is started and `success` is `false`. The `timeout` parameter is ignored, and the working directory is not changed.
+- Linux: the command line is executed by the shell (`/bin/sh -c`), so `PATH` is searched and shell syntax is possible; the working directory is not changed. With `waitfor = false` the command runs in the background (since 3.11; before nothing was started). With `waitfor = true` the command runs in its own process group: after the timeout, or if INFINITY.JS is being terminated while waiting, the whole group (the shell and every program it started) gets `SIGTERM` and, if still running after 2 seconds, `SIGKILL` (since 3.31; before, `timeout` was ignored and a hanging program blocked the script and the termination of INFINITY.JS). A program that reads from the terminal therefore stops when INFINITY.JS runs in an interactive console.
 
 Signature:
 ```
@@ -208,7 +208,7 @@ Parameters:
   >Specifies whether the function should wait for the launched process to complete, before returning its results (exit code and output). Default: `false`.
 
 - timeout: `number`, optional
-  >Windows only: maximum number of seconds to wait for the process if `waitfor` is `true`. If the process is still running after this time, it is killed and `success` is `false`. `0` or omitted: wait without time limit.
+  >Maximum number of seconds to wait for the process if `waitfor` is `true`. If the process is still running after this time, it is killed (on Linux together with the programs it started; since 3.31) and `success` is `false`. `0` or omitted: wait without time limit.
 
 
 Return type: [`infinity.process.result`](#infinity.process.result_interface)

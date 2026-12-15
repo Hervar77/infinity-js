@@ -7,6 +7,9 @@ number of changes in that release and is never reset.
 
 ## [Unreleased]
 
+## [3.31.402] – 2026-12-15
+- `infinity.process.start` on Linux: with `waitfor = true` the `timeout` and the termination of INFINITY.JS are now respected as on Windows – the command runs in its own process group, which gets `SIGTERM` and after 2 seconds `SIGKILL` (including every program the command started), and `success` is `false`; before, a hanging program blocked the script forever and the runtime (or service) could not be stopped
+
 ## [3.30.401] – 2026-12-10
 - `infinity.mail`: further content parts such as `text/calendar; method=REQUEST` (calendar invitations, RFC 6047) are written as further parts of the `multipart/alternative` block after the text and HTML part, also with attachments and inline images; before they were dropped without error (a text part with a calendar part even gave an empty mail). A content without `charset` uses the `charset` parameter of its `contentType`
 - `infinity.mail`: further parameters of the `Content-Type` header of loaded parts (e.g. `method=REPLY; charset=utf-8`) are kept and written again when the mail is saved or sent (new optional property `contentTypeParams` of attachments and contents); before only the media type was kept
